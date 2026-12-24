@@ -19,10 +19,6 @@
          <artifactId>cat-hadoop</artifactId>
       </dependency>
       <dependency>
-         <groupId>com.dianping.cat</groupId>
-         <artifactId>cat-alarm</artifactId>
-      </dependency>
-      <dependency>
          <groupId>org.unidal.webres</groupId>
          <artifactId>WebResServer</artifactId>
       </dependency>
@@ -63,10 +59,6 @@
          <scope>provided</scope>
       </dependency>
       <dependency>
-         <groupId>org.freemarker</groupId>
-         <artifactId>freemarker</artifactId>
-      </dependency>
-      <dependency>
          <groupId>mysql</groupId>
          <artifactId>mysql-connector-java</artifactId>
          <scope>runtime</scope>
@@ -85,16 +77,6 @@
          <groupId>org.unidal.framework</groupId>
          <artifactId>test-framework</artifactId>
          <scope>test</scope>
-      </dependency>
-      <dependency>
-         <groupId>org.apache.commons</groupId>
-         <artifactId>commons-email</artifactId>
-         <version>1.1</version>
-      </dependency>
-      <dependency>
-         <groupId>javax.mail</groupId>
-         <artifactId>mail</artifactId>
-         <version>1.4.4</version>
       </dependency>
      <dependency>
     	<groupId>org.apache.commons</groupId>
@@ -150,14 +132,12 @@
 								${basedir}/src/main/resources/META-INF/dal/model/heavy-report-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/utilization-report-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/domain-group-manifest.xml,
-								${basedir}/src/main/resources/META-INF/dal/model/alert-summary-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/router-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/jar-report-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/heartbeat-display-config-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/topology-format-config-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/exception-rule-config-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/storage-group-config-manifest.xml,
-								${basedir}/src/main/resources/META-INF/dal/model/storage-alert-info-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/client-report-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/graph-manifest.xml,
 								${basedir}/src/main/resources/META-INF/dal/model/server-metric-config-manifest.xml,

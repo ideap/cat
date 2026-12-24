@@ -59,18 +59,6 @@ public class JspViewer extends BaseJspViewer<SystemPage, Action, Context, Model>
 			return JspFile.TOPO_GRAPH_CONFIG_UPDATE.getPath();
 		case STORAGE_GROUP_CONFIG_UPDATE:
 			return JspFile.STORAGE_GROUP_CONFIG_UPDATE.getPath();
-		case HEARTBEAT_RULE_ADD_OR_UPDATE:
-			return JspFile.HEARTBEAT_RULE_ADD_OR_UPDATE.getPath();
-		case HEARTBEAT_RULE_ADD_OR_UPDATE_SUBMIT:
-			return JspFile.HEARTBEAT_RULE_ADD_OR_UPDATE_SUBMIT.getPath();
-		case HEARTBEAT_RULE_CONFIG_LIST:
-			return JspFile.HEARTBEAT_RULE_CONFIG_LIST.getPath();
-		case HEARTBEAT_RULE_DELETE:
-			return JspFile.HEARTBEAT_RULE_DELETE.getPath();
-		case ALERT_DEFAULT_RECEIVERS:
-			return JspFile.ALERT_DEFAULT_RECEIVERS.getPath();
-		case ALERT_POLICY:
-			return JspFile.ALERT_POLICY.getPath();
 		// Excepton Config
 		case EXCEPTION:
 		case EXCEPTION_THRESHOLD_UPDATE_SUBMIT:
@@ -86,30 +74,10 @@ public class JspViewer extends BaseJspViewer<SystemPage, Action, Context, Model>
 		case EXCEPTION_EXCLUDE_ADD:
 			return JspFile.EXCEPTION_EXCLUDE_CONFIG.getPath();
 
-		case TRANSACTION_RULE:
-		case TRANSACTION_RULE_ADD_OR_UPDATE_SUBMIT:
-		case TRANSACTION_RULE_DELETE:
-			return JspFile.TRANSACTION_RULE.getPath();
-		case TRANSACTION_RULE_ADD_OR_UPDATE:
-			return JspFile.TRANSACTION_RULE_UPDATE.getPath();
-		case EVENT_RULE:
-		case EVENT_RULE_ADD_OR_UPDATE_SUBMIT:
-		case EVENT_RULE_DELETE:
-			return JspFile.EVENT_RULE.getPath();
-		case EVENT_RULE_ADD_OR_UPDATE:
-			return JspFile.EVENT_RULE_UPDATE.getPath();
-		case STORAGE_RULE:
-		case STORAGE_RULE_ADD_OR_UPDATE_SUBMIT:
-		case STORAGE_RULE_DELETE:
-			return JspFile.STORAGE_RULE.getPath();
-		case STORAGE_RULE_ADD_OR_UPDATE:
-			return JspFile.STORAGE_RULE_UPDATE.getPath();
 		case ROUTER_CONFIG_UPDATE:
 			return JspFile.ROUTER_CONFIG_UPDATE.getPath();
 		case SAMPLE_CONFIG_UPDATE:
 			return JspFile.SAMPLE_CONFIG_UPDATE.getPath();
-		case ALERT_SENDER_CONFIG_UPDATE:
-			return JspFile.SENDER_CONFIG_UPDATE.getPath();
 		case HEARTBEAT_DISPLAY_POLICY:
 			return JspFile.DISPLAY_POLICY.getPath();
 		case DOMAIN_GROUP_CONFIGS:

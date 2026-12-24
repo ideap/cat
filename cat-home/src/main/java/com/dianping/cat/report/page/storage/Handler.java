@@ -21,18 +21,12 @@ package com.dianping.cat.report.page.storage;
 import javax.servlet.ServletException;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Set;
 
-import org.unidal.dal.jdbc.DalNotFoundException;
 import org.unidal.lookup.annotation.Inject;
 import org.unidal.lookup.util.StringUtils;
 import org.unidal.tuple.Pair;
@@ -41,27 +35,17 @@ import org.unidal.web.mvc.annotation.InboundActionMeta;
 import org.unidal.web.mvc.annotation.OutboundActionMeta;
 import org.unidal.web.mvc.annotation.PayloadMeta;
 
-import com.dianping.cat.Cat;
 import com.dianping.cat.Constants;
-import com.dianping.cat.alarm.Alert;
-import com.dianping.cat.alarm.service.AlertService;
 import com.dianping.cat.consumer.storage.StorageAnalyzer;
 import com.dianping.cat.consumer.storage.builder.StorageBuilderManager;
 import com.dianping.cat.consumer.storage.model.entity.StorageReport;
 import com.dianping.cat.helper.JsonBuilder;
 import com.dianping.cat.helper.SortHelper;
-import com.dianping.cat.helper.TimeHelper;
-import com.dianping.cat.home.dal.report.Alteration;
-import com.dianping.cat.home.dal.report.AlterationDao;
-import com.dianping.cat.home.dal.report.AlterationEntity;
-import com.dianping.cat.home.storage.alert.entity.Storage;
-import com.dianping.cat.home.storage.alert.entity.StorageAlertInfo;
 import com.dianping.cat.mvc.PayloadNormalizer;
 import com.dianping.cat.report.ReportPage;
 import com.dianping.cat.report.graph.LineChart;
 import com.dianping.cat.report.page.storage.config.StorageGroupConfigManager;
 import com.dianping.cat.report.page.storage.config.StorageGroupConfigManager.Department;
-import com.dianping.cat.report.page.storage.display.StorageAlertInfoBuilder;
 import com.dianping.cat.report.page.storage.display.StorageSorter;
 import com.dianping.cat.report.page.storage.task.StorageReportService;
 import com.dianping.cat.report.page.storage.transform.HourlyLineChartVisitor;
@@ -95,68 +79,7 @@ public class Handler implements PageHandler<Context> {
 	private JsonBuilder m_jsonBuilder;
 
 	@Inject
-	private AlterationDao m_alterationDao;
-
-	@Inject
-	private AlertService m_alertService;
-
-	@Inject
-	private StorageAlertInfoBuilder m_alertInfoBuilder;
-
-	@Inject
 	private StorageBuilderManager m_storageBuilderManager;
-
-	private Map<String, Map<String, List<String>>> buildAlertLinks(Map<String, StorageAlertInfo> alertInfos, String type) {
-		Map<String, Map<String, List<String>>> links = new LinkedHashMap<String, Map<String, List<String>>>();
-		String format = m_storageGroupConfigManager.queryLinkFormat(type);
-
-		if (format != null) {
-			for (Entry<String, StorageAlertInfo> alertInfo : alertInfos.entrySet()) {
-				String key = alertInfo.getKey();
-				Map<String, List<String>> linkMap = links.get(key);
-
-				if (linkMap == null) {
-					linkMap = new LinkedHashMap<String, List<String>>();
-					links.put(key, linkMap);
-				}
-				for (Entry<String, Storage> entry : alertInfo.getValue().getStorages().entrySet()) {
-					String id = entry.getKey();
-					Storage storage = entry.getValue();
-					List<String> ls = linkMap.get(id);
-
-					if (ls == null) {
-						ls = new ArrayList<String>();
-						linkMap.put(id, ls);
-					}
-					for (String ip : storage.getMachines().keySet()) {
-						String url = m_storageGroupConfigManager.buildUrl(format, id, ip);
-
-						if (url != null) {
-							ls.add(url);
-						}
-					}
-				}
-			}
-		}
-		return links;
-	}
-
-	private List<Alteration> buildAlterations(Date start, Date end, String type) {
-		List<Alteration> results = new LinkedList<Alteration>();
-
-		try {
-			List<Alteration> alterations = m_alterationDao.findByTypeDruation(start, end, type,	AlterationEntity.READSET_FULL);
-
-			for (Alteration alteration : alterations) {
-				results.add(alteration);
-			}
-		} catch (DalNotFoundException e) {
-			// ignore it
-		} catch (Exception e) {
-			Cat.logError(e);
-		}
-		return results;
-	}
 
 	private void buildDepartments(Payload payload, Model model, StorageReport storageReport) {
 		Map<String, Department> departments = m_storageGroupConfigManager
@@ -276,26 +199,6 @@ public class Handler implements PageHandler<Context> {
 			model.setReport(storageReport);
 			buildDepartments(payload, model, storageReport);
 			break;
-		case DASHBOARD:
-			int minuteCounts = payload.getMinuteCounts();
-			long time = payload.getDate();
-			long end = time + model.getMinute() * TimeHelper.ONE_MINUTE;
-			Date startDate = new Date(end - (minuteCounts - 1) * TimeHelper.ONE_MINUTE);
-			Date endDate = new Date(end);
-			String type = payload.getType();
-
-			List<Alert> alerts = m_alertService.query(new Date(startDate.getTime() + TimeHelper.ONE_MINUTE),
-									new Date(endDate.getTime() + TimeHelper.ONE_MINUTE), type);
-			Map<String, StorageAlertInfo> alertInfos = m_alertInfoBuilder
-									.buildStorageAlertInfos(startDate, endDate,	minuteCounts, type, alerts);
-			alertInfos = sortAlertInfos(alertInfos);
-
-			model.setLinks(buildAlertLinks(alertInfos, type));
-			model.setAlertInfos(alertInfos);
-			model.setReportStart(new Date(time));
-			model.setReportEnd(new Date(time + TimeHelper.ONE_HOUR - 1));
-			model.setAlterations(buildAlterations(startDate, endDate, type));
-			break;
 		}
 
 		model.setPage(ReportPage.STORAGE);
@@ -317,42 +220,11 @@ public class Handler implements PageHandler<Context> {
 		model.setAction(payload.getAction());
 		m_normalizePayload.normalize(model, payload);
 
-		if (payload.getAction() == Action.DASHBOARD) {
-			Integer minute = parseQueryMinute(payload);
-			int maxMinute = 60;
-			List<Integer> minutes = new ArrayList<Integer>();
+		if (payload.getOperations() == null) {
+			List<String> defaultMethods = m_storageBuilderManager.getDefaultMethods(payload.getType());
 
-			if (payload.getPeriod().isCurrent()) {
-				long current = payload.getCurrentTimeMillis() / 1000 / 60;
-				maxMinute = (int) (current % (60));
-			}
-			for (int i = 0; i < 60; i++) {
-				minutes.add(i);
-			}
-			model.setMinute(minute);
-			model.setMaxMinute(maxMinute);
-			model.setMinutes(minutes);
-		} else {
-			if (payload.getOperations() == null) {
-				List<String> defaultMethods = m_storageBuilderManager.getDefaultMethods(payload.getType());
-
-				payload.setOperations(buildOperationStr(defaultMethods));
-			}
+			payload.setOperations(buildOperationStr(defaultMethods));
 		}
-	}
-
-	private int parseQueryMinute(Payload payload) {
-		int minute = 0;
-		String min = payload.getMinute();
-
-		if (StringUtils.isEmpty(min)) {
-			long current = payload.getCurrentTimeMillis() / 1000 / 60;
-			minute = (int) (current % (60));
-		} else {
-			minute = Integer.parseInt(min);
-		}
-
-		return minute;
 	}
 
 	public StorageReport queryHistoryReport(Payload payload) {
@@ -373,89 +245,6 @@ public class Handler implements PageHandler<Context> {
 			return report;
 		} else {
 			throw new RuntimeException("Internal error: no eligable transaction service registered for " + request + "!");
-		}
-	}
-
-	public Map<String, StorageAlertInfo> sortAlertInfos(Map<String, StorageAlertInfo> alertInfos) {
-		Map<String, StorageAlertInfo> results = new LinkedHashMap<String, StorageAlertInfo>();
-
-		for (Entry<String, StorageAlertInfo> entry : alertInfos.entrySet()) {
-			StorageAlertInfo alertInfo = entry.getValue();
-			List<Entry<String, Storage>> entries = new ArrayList<Entry<String, Storage>>(alertInfo.getStorages().entrySet());
-			Collections.sort(entries, new Comparator<Map.Entry<String, Storage>>() {
-				@Override
-				public int compare(Map.Entry<String, Storage> o1, Map.Entry<String, Storage> o2) {
-					int gap = o2.getValue().getLevel() - o1.getValue().getLevel();
-
-					return gap == 0 ? o2.getValue().getCount() - o1.getValue().getCount() : gap;
-				}
-			});
-
-			StorageAlertInfo result = m_alertInfoBuilder.makeAlertInfo(alertInfo.getId(), alertInfo.getStartTime());
-			Map<String, Storage> storages = result.getStorages();
-
-			for (Entry<String, Storage> storage : entries) {
-				storages.put(storage.getKey(), storage.getValue());
-			}
-			results.put(entry.getKey(), result);
-		}
-
-		return SortHelper.sortMap(results, new MinuteComparator());
-	}
-
-	public static class MinuteComparator implements Comparator<Map.Entry<String, StorageAlertInfo>> {
-
-		@Override
-		public int compare(Map.Entry<String, StorageAlertInfo> o1, Map.Entry<String, StorageAlertInfo> o2) {
-			String key1 = o1.getKey();
-			String key2 = o2.getKey();
-			String hour1 = key1.substring(0, 2);
-			String hour2 = key2.substring(0, 2);
-
-			if (!hour1.equals(hour2)) {
-				int hour1Value = Integer.parseInt(hour1);
-				int hour2Value = Integer.parseInt(hour2);
-
-				if (hour1Value == 0 && hour2Value == 23) {
-					return -1;
-				} else if (hour1Value == 23 && hour2Value == 0) {
-					return 1;
-				} else {
-					return hour2Value - hour1Value;
-				}
-			} else {
-				String first = key1.substring(3, 5);
-				String end = key2.substring(3, 5);
-
-				return Integer.parseInt(end) - Integer.parseInt(first);
-			}
-		}
-	}
-
-	public static class StringCompartor implements Comparator<String> {
-
-		@Override
-		public int compare(String o1, String o2) {
-			String hour1 = o1.substring(0, 2);
-			String hour2 = o2.substring(0, 2);
-
-			if (!hour1.equals(hour2)) {
-				int hour1Value = Integer.parseInt(hour1);
-				int hour2Value = Integer.parseInt(hour2);
-
-				if (hour1Value == 0 && hour2Value == 23) {
-					return -1;
-				} else if (hour1Value == 23 && hour2Value == 0) {
-					return 1;
-				} else {
-					return hour2Value - hour1Value;
-				}
-			} else {
-				String first = o1.substring(3, 5);
-				String end = o2.substring(3, 5);
-
-				return Integer.parseInt(end) - Integer.parseInt(first);
-			}
 		}
 	}
 

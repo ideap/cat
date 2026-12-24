@@ -31,18 +31,15 @@ import java.util.Map.Entry;
 import java.util.Set;
 
 import org.unidal.lookup.annotation.Inject;
-import org.unidal.lookup.util.StringUtils;
 import org.unidal.tuple.Pair;
 
 import com.dianping.cat.Cat;
-import com.dianping.cat.alarm.spi.AlertEntity;
 import com.dianping.cat.config.business.BusinessConfigManager;
 import com.dianping.cat.configuration.business.entity.BusinessItemConfig;
 import com.dianping.cat.configuration.business.entity.BusinessReportConfig;
 import com.dianping.cat.configuration.business.entity.CustomConfig;
 import com.dianping.cat.consumer.business.BusinessAnalyzer;
 import com.dianping.cat.consumer.business.model.entity.BusinessReport;
-import com.dianping.cat.core.dal.Project;
 import com.dianping.cat.helper.Chinese;
 import com.dianping.cat.helper.MetricType;
 import com.dianping.cat.helper.TimeHelper;
@@ -52,7 +49,6 @@ import com.dianping.cat.report.graph.LineChart;
 import com.dianping.cat.report.graph.metric.AbstractGraphCreator;
 import com.dianping.cat.report.page.business.service.CachedBusinessReportService;
 import com.dianping.cat.report.page.business.task.BusinessKeyHelper;
-import com.dianping.cat.service.ProjectService;
 import com.dianping.cat.system.page.business.config.BusinessTagConfigManager;
 
 public class BusinessGraphCreator extends AbstractGraphCreator {
@@ -65,9 +61,6 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 
 	@Inject
 	private BusinessDataFetcher m_dataFetcher;
-
-	@Inject
-	private ProjectService m_projectService;
 
 	@Inject
 	private BusinessTagConfigManager m_tagManager;
@@ -106,7 +99,6 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 		Map<String, double[]> dataWithOutFutures = removeFutureData(end, allCurrentValues);
 
 		Map<String, LineChart> charts = new LinkedHashMap<String, LineChart>();
-		List<AlertEntity> alertKeys = m_alertManager.queryLastestAlarmKey(5);
 		int step = m_dataExtractor.getStep();
 
 		for (Entry<String, double[]> entry : dataWithOutFutures.entrySet()) {
@@ -117,7 +109,7 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 				BusinessReportConfig config = configs.get(domain);
 				LineChart lineChart = new LineChart();
 
-				buildLineChartTitle(alertKeys, lineChart, key, config);
+				buildLineChartTitle(lineChart, key, config);
 				lineChart.setStart(start);
 				lineChart.setSize(value.length);
 				lineChart.setStep(step * TimeHelper.ONE_MINUTE);
@@ -135,30 +127,6 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 			}
 		}
 		return charts;
-	}
-
-	protected String buildContactInfo(String domainName) {
-		try {
-			Project project = m_projectService.findByDomain(domainName);
-
-			if (project != null) {
-				String owners = project.getOwner();
-				String phones = project.getPhone();
-				StringBuilder builder = new StringBuilder();
-
-				builder.append("[项目: ").append(domainName);
-				if (!StringUtils.isEmpty(owners)) {
-					builder.append(" 负责人: ").append(owners);
-				}
-				if (!StringUtils.isEmpty(phones)) {
-					builder.append(" 手机: ").append(phones).append(" ]");
-				}
-				return builder.toString();
-			}
-		} catch (Exception ex) {
-			Cat.logError("build contact info error for doamin: " + domainName, ex);
-		}
-		return null;
 	}
 
 	public Map<String, LineChart> buildGraphByDomain(Date start, Date end, String domain) {
@@ -302,9 +270,7 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 		return values;
 	}
 
-	private void buildLineChartTitle(List<AlertEntity> alertKeys, LineChart chart, String key,
-							BusinessReportConfig businessReportConfig) {
-		String domain = businessReportConfig.getId();
+	private void buildLineChartTitle(LineChart chart, String key, BusinessReportConfig businessReportConfig) {
 		String itemId = m_keyHelper.getBusinessItemId(key);
 		String type = m_keyHelper.getType(key);
 		Pair<String, Boolean> titleAndPrivilege = buildTitleAndPrivilege(businessReportConfig, itemId, type);
@@ -317,22 +283,7 @@ public class BusinessGraphCreator extends AbstractGraphCreator {
 			chart.setyEnabled(false);
 		}
 
-		if (containMetric(alertKeys, itemId, domain)) {
-			String contactInfo = buildContactInfo(domain);
-
-			chart.setHtmlTitle("<span style='color:red'>" + title + "<br><small>" + contactInfo + "</small></span>");
-		} else {
-			chart.setHtmlTitle(title);
-		}
-	}
-
-	private boolean containMetric(List<AlertEntity> alertKeys, String metricId, String domain) {
-		for (AlertEntity alertMetric : alertKeys) {
-			if (alertMetric.getDomain().equals(domain) && alertMetric.getMetric().equals(metricId)) {
-				return true;
-			}
-		}
-		return false;
+		chart.setHtmlTitle(title);
 	}
 
 	private Map<String, double[]> prepareBusinessItemBaseLines(Date start, Date end, Set<String> keys) {

@@ -45,18 +45,6 @@ public enum Action implements org.unidal.web.mvc.Action {
 
 	TOPO_GRAPH_FORMAT_CONFIG_UPDATE("topoGraphFormatUpdate"),
 
-	HEARTBEAT_RULE_CONFIG_LIST("heartbeatRuleConfigList"),
-
-	HEARTBEAT_RULE_ADD_OR_UPDATE("heartbeatRuleUpdate"),
-
-	HEARTBEAT_RULE_ADD_OR_UPDATE_SUBMIT("heartbeatRuleSubmit"),
-
-	HEARTBEAT_RULE_DELETE("heartbeatRulDelete"),
-
-	ALERT_DEFAULT_RECEIVERS("alertDefaultReceivers"),
-
-	ALERT_POLICY("alertPolicy"),
-
 	HEARTBEAT_DISPLAY_POLICY("displayPolicy"),
 
 	EXCEPTION("exception"),
@@ -75,30 +63,6 @@ public enum Action implements org.unidal.web.mvc.Action {
 
 	EXCEPTION_EXCLUDE_DELETE("exceptionExcludeDelete"),
 
-	TRANSACTION_RULE("transactionRule"),
-
-	TRANSACTION_RULE_ADD_OR_UPDATE("transactionRuleUpdate"),
-
-	TRANSACTION_RULE_ADD_OR_UPDATE_SUBMIT("transactionRuleSubmit"),
-
-	TRANSACTION_RULE_DELETE("transactionRuleDelete"),
-
-	EVENT_RULE("eventRule"),
-
-	EVENT_RULE_ADD_OR_UPDATE("eventRuleUpdate"),
-
-	EVENT_RULE_ADD_OR_UPDATE_SUBMIT("eventRuleSubmit"),
-
-	EVENT_RULE_DELETE("eventRuleDelete"),
-
-	STORAGE_RULE("storageRule"),
-
-	STORAGE_RULE_ADD_OR_UPDATE("storageRuleUpdate"),
-
-	STORAGE_RULE_ADD_OR_UPDATE_SUBMIT("storageRuleSubmit"),
-
-	STORAGE_RULE_DELETE("storageRuleDelete"),
-
 	STORAGE_GROUP_CONFIG_UPDATE("storageGroupConfigUpdate"),
 
 	DOMAIN_GROUP_CONFIGS("domainGroupConfigs"),
@@ -112,8 +76,6 @@ public enum Action implements org.unidal.web.mvc.Action {
 	ROUTER_CONFIG_UPDATE("routerConfigUpdate"),
 
 	SAMPLE_CONFIG_UPDATE("sampleConfigUpdate"),
-
-	ALERT_SENDER_CONFIG_UPDATE("alertSenderConfigUpdate"),
 
 	SERVER_FILTER_CONFIG_UPDATE("serverFilterConfigUpdate"),
 

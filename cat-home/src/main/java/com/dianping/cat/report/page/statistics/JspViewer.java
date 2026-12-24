@@ -40,8 +40,6 @@ public class JspViewer extends BaseJspViewer<ReportPage, Action, Context, Model>
 			return JspFile.UTILIZATION_HISTORY_REPORT.getPath();
 		case UTILIZATION_REPORT:
 			return JspFile.UTILIZATION_REPORT.getPath();
-		case ALERT_SUMMARY:
-			return JspFile.ALERT_SUMMARY.getPath();
 		case JAR_REPORT:
 			return JspFile.JAR_REPORT.getPath();
 		case CLIENT_REPORT:

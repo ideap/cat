@@ -29,10 +29,6 @@ public enum Action implements org.unidal.web.mvc.Action {
 
 	TagConfig("tagConfig"),
 
-	AlertRuleAdd("alertRuleAdd"),
-
-	AlertRuleAddSubmit("alertRuleAddSubmit"),
-
 	CustomAdd("customAdd"),
 
 	CustomAddSubmit("customAddSubmit"),

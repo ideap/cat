@@ -47,9 +47,6 @@
          <page name="monitor" title="Monitor" path="monitor" template="default">
             <description>Monitor</description>
          </page>
-         <page name="alert" title="Alert" path="alert" template="default">
-            <description>Alert</description>
-         </page>
          <page name="overload" title="Overload" path="overload" template="default">
             <description>Overload</description>
          </page>

@@ -35,24 +35,17 @@ import org.unidal.web.mvc.annotation.OutboundActionMeta;
 import org.unidal.web.mvc.annotation.PayloadMeta;
 import org.unidal.web.mvc.annotation.PreInboundActionMeta;
 
-import com.dianping.cat.alarm.rule.entity.Rule;
-import com.dianping.cat.alarm.rule.transform.DefaultJsonBuilder;
-import com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator;
 import com.dianping.cat.config.business.BusinessConfigManager;
 import com.dianping.cat.config.business.ConfigItem;
 import com.dianping.cat.configuration.business.entity.BusinessItemConfig;
 import com.dianping.cat.configuration.business.entity.BusinessReportConfig;
 import com.dianping.cat.configuration.business.entity.CustomConfig;
-import com.dianping.cat.report.alert.business.BusinessRuleConfigManager;
 import com.dianping.cat.service.ProjectService;
 import com.dianping.cat.system.SystemPage;
 import com.dianping.cat.system.page.business.config.BusinessTagConfigManager;
 import com.dianping.cat.system.page.config.ConfigHtmlParser;
 
 public class Handler implements PageHandler<Context> {
-
-	@Inject
-	protected RuleFTLDecorator m_ruleDecorator;
 
 	@Inject
 	private JspViewer m_jspViewer;
@@ -65,9 +58,6 @@ public class Handler implements PageHandler<Context> {
 
 	@Inject
 	private BusinessTagConfigManager m_tagConfigManger;
-
-	@Inject
-	private BusinessRuleConfigManager m_alertConfigManager;
 
 	@Inject
 	private ConfigHtmlParser m_configHtmlParser;
@@ -131,13 +121,6 @@ public class Handler implements PageHandler<Context> {
 			}
 			model.setContent(m_configHtmlParser.parse(m_tagConfigManger.getConfig().toString()));
 			break;
-		case AlertRuleAdd:
-			alertRuleAdd(payload, model);
-			break;
-		case AlertRuleAddSubmit:
-			alertRuleAddSubmit(payload, model);
-			listConfigs(domain, model);
-			break;
 		case CustomAdd:
 			config = m_configManager.queryConfigByDomain(domain);
 
@@ -158,33 +141,6 @@ public class Handler implements PageHandler<Context> {
 		if (!ctx.isProcessStopped()) {
 			m_jspViewer.view(ctx, model);
 		}
-	}
-
-	private void alertRuleAddSubmit(Payload payload, Model model) {
-		String domain = payload.getDomain();
-		String key = payload.getKey();
-		String configs = payload.getContent();
-		String type = payload.getAttributes();
-
-		m_alertConfigManager.updateRule(domain, key, configs, type);
-	}
-
-	private void alertRuleAdd(Payload payload, Model model) {
-		String ruleId = "";
-		String configsStr = "";
-		String key = payload.getKey();
-		String domain = payload.getDomain();
-		String type = payload.getAttributes();
-		Rule rule = m_alertConfigManager.queryRule(domain, key, type);
-
-		if (rule != null) {
-			ruleId = rule.getId();
-			configsStr = new DefaultJsonBuilder(true).buildArray(rule.getConfigs());
-		}
-		String content = m_ruleDecorator.generateConfigsHtml(configsStr);
-
-		model.setId(ruleId);
-		model.setContent(content);
 	}
 
 	private void listConfigs(String domain, Model model) {

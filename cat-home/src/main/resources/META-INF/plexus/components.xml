@@ -379,64 +379,6 @@
 			</requirements>
 		</component>
 		<component>
-			<role>com.dianping.cat.report.alert.transaction.TransactionRuleConfigManager</role>
-			<implementation>com.dianping.cat.report.alert.transaction.TransactionRuleConfigManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.core.config.ConfigDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.spi.config.UserDefinedRuleManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.config.BaseRuleHelper</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.content.ContentFetcher</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.receiver.Contactor</role>
-			<role-hint>Transaction</role-hint>
-			<implementation>com.dianping.cat.report.alert.transaction.TransactionContactor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.Decorator</role>
-			<role-hint>Transaction</role-hint>
-			<implementation>com.dianping.cat.report.alert.transaction.TransactionDecorator</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.transaction.TransactionAlert</role>
-			<implementation>com.dianping.cat.report.alert.transaction.TransactionAlert</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.transaction.TransactionRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.rule.DataChecker</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>transaction</role-hint>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.transaction.transform.TransactionMergeHelper</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
 			<role>com.dianping.cat.report.service.LocalModelService</role>
 			<role-hint>transaction</role-hint>
 			<implementation>com.dianping.cat.report.page.transaction.service.LocalTransactionService</implementation>
@@ -498,64 +440,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.config.AtomicMessageConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.event.EventRuleConfigManager</role>
-			<implementation>com.dianping.cat.report.alert.event.EventRuleConfigManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.core.config.ConfigDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.spi.config.UserDefinedRuleManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.config.BaseRuleHelper</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.content.ContentFetcher</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.receiver.Contactor</role>
-			<role-hint>Event</role-hint>
-			<implementation>com.dianping.cat.report.alert.event.EventContactor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.Decorator</role>
-			<role-hint>Event</role-hint>
-			<implementation>com.dianping.cat.report.alert.event.EventDecorator</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.event.EventAlert</role>
-			<implementation>com.dianping.cat.report.alert.event.EventAlert</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.event.EventRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.rule.DataChecker</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>event</role-hint>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.event.transform.EventMergeHelper</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -655,15 +539,6 @@
 			</requirements>
 		</component>
 		<component>
-			<role>com.dianping.cat.report.alert.business.BusinessRuleConfigManager</role>
-			<implementation>com.dianping.cat.report.alert.business.BusinessRuleConfigManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.core.config.BusinessConfigDao</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
 			<role>com.dianping.cat.report.page.business.service.BusinessReportService</role>
 			<implementation>com.dianping.cat.report.page.business.service.BusinessReportService</implementation>
 			<requirements>
@@ -696,16 +571,6 @@
 		<component>
 			<role>com.dianping.cat.report.graph.metric.DataExtractor</role>
 			<implementation>com.dianping.cat.report.graph.metric.impl.DataExtractorImpl</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.business.BusinessReportGroupService</role>
-			<implementation>com.dianping.cat.report.alert.business.BusinessReportGroupService</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>business</role-hint>
-				</requirement>
-			</requirements>
 		</component>
 		<component>
 			<role>com.dianping.cat.report.service.LocalModelService</role>
@@ -810,89 +675,6 @@
 			</requirements>
 		</component>
 		<component>
-			<role>com.dianping.cat.alarm.spi.receiver.Contactor</role>
-			<role-hint>Business</role-hint>
-			<implementation>com.dianping.cat.report.alert.business.BusinessContactor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.Decorator</role>
-			<role-hint>Business</role-hint>
-			<implementation>com.dianping.cat.report.alert.business.BusinessDecorator</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.AlertSummaryExecutor</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.business.BusinessAlert</role>
-			<implementation>com.dianping.cat.report.alert.business.BusinessAlert</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.config.BaseRuleHelper</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.business.BusinessRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.business.BusinessConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.system.page.business.config.BusinessTagConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.business.BusinessReportGroupService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.business.task.BusinessKeyHelper</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.metric.service.BaselineService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.rule.DataChecker</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.business.graph.CustomDataCalculator</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.heartbeat.HeartbeatRuleConfigManager</role>
-			<implementation>com.dianping.cat.report.alert.heartbeat.HeartbeatRuleConfigManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.core.config.ConfigDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.spi.config.UserDefinedRuleManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.config.BaseRuleHelper</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.content.ContentFetcher</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
 			<role>com.dianping.cat.report.page.heartbeat.service.HeartbeatReportService</role>
 			<implementation>com.dianping.cat.report.page.heartbeat.service.HeartbeatReportService</implementation>
 			<requirements>
@@ -968,52 +750,6 @@
 					<role-hints>
 						<role-hint>heartbeat-historical</role-hint>
 					</role-hints>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.receiver.Contactor</role>
-			<role-hint>Heartbeat</role-hint>
-			<implementation>com.dianping.cat.report.alert.heartbeat.HeartbeatContactor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.Decorator</role>
-			<role-hint>Heartbeat</role-hint>
-			<implementation>com.dianping.cat.report.alert.heartbeat.HeartbeatDecorator</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.heartbeat.HeartbeatAlert</role>
-			<implementation>com.dianping.cat.report.alert.heartbeat.HeartbeatAlert</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.heartbeat.HeartbeatRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.rule.DataChecker</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>heartbeat</role-hint>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.heartbeat.config.HeartbeatDisplayPolicyManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.server.ServerFilterConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -1129,139 +865,6 @@
 			</requirements>
 		</component>
 		<component>
-			<role>com.dianping.cat.alarm.spi.receiver.Contactor</role>
-			<role-hint>Exception</role-hint>
-			<implementation>com.dianping.cat.report.alert.exception.ExceptionContactor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.Decorator</role>
-			<role-hint>Exception</role-hint>
-			<implementation>com.dianping.cat.report.alert.exception.ExceptionDecorator</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.AlertSummaryExecutor</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.exception.AlertExceptionBuilder</role>
-			<implementation>com.dianping.cat.report.alert.exception.AlertExceptionBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.exception.ExceptionRuleConfigManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.exception.ExceptionAlert</role>
-			<implementation>com.dianping.cat.report.alert.exception.ExceptionAlert</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.exception.ExceptionRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.exception.AlertExceptionBuilder</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>top</role-hint>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.AlertSummaryService</role>
-			<implementation>com.dianping.cat.report.alert.summary.AlertSummaryService</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.home.dal.report.AlertSummaryDao</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-			<role-hint>AlertSummaryContentGenerator</role-hint>
-			<implementation>com.dianping.cat.report.alert.summary.build.RelatedSummaryBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.build.AlertInfoBuilder</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.AlertSummaryService</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-			<role-hint>FailureDecorator</role-hint>
-			<implementation>com.dianping.cat.report.alert.summary.build.FailureSummaryBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.service.ModelService</role>
-					<role-hint>problem</role-hint>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-			<role-hint>AlterationSummaryContentGenerator</role-hint>
-			<implementation>com.dianping.cat.report.alert.summary.build.AlterationSummaryBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.home.dal.report.AlterationDao</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.AlertSummaryExecutor</role>
-			<implementation>com.dianping.cat.report.alert.summary.AlertSummaryExecutor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-					<role-hint>AlertSummaryContentGenerator</role-hint>
-					<field-name>m_relatedBuilder</field-name>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-					<role-hint>FailureDecorator</role-hint>
-					<field-name>m_failureBuilder</field-name>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.build.SummaryBuilder</role>
-					<role-hint>AlterationSummaryContentGenerator</role-hint>
-					<field-name>m_alterationBuilder</field-name>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.sender.SenderManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.summary.build.AlertInfoBuilder</role>
-			<implementation>com.dianping.cat.report.alert.summary.build.AlertInfoBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.alarm.AlertDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.dependency.graph.TopologyGraphManager</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
 			<role>com.dianping.cat.report.page.storage.config.StorageGroupConfigManager</role>
 			<implementation>com.dianping.cat.report.page.storage.config.StorageGroupConfigManager</implementation>
 			<requirements>
@@ -1362,15 +965,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.core.dal.MonthlyReportContentDao</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.page.storage.display.StorageAlertInfoBuilder</role>
-			<implementation>com.dianping.cat.report.page.storage.display.StorageAlertInfoBuilder</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.alarm.service.AlertService</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -2485,15 +2079,6 @@
 		</component>
 		<component>
 			<role>org.unidal.dal.jdbc.mapping.TableProvider</role>
-			<role-hint>alert-summary</role-hint>
-			<implementation>org.unidal.dal.jdbc.mapping.SimpleTableProvider</implementation>
-			<configuration>
-				<physical-table-name>alert_summary</physical-table-name>
-				<data-source-name>cat</data-source-name>
-			</configuration>
-		</component>
-		<component>
-			<role>org.unidal.dal.jdbc.mapping.TableProvider</role>
 			<role-hint>alteration</role-hint>
 			<implementation>org.unidal.dal.jdbc.mapping.SimpleTableProvider</implementation>
 			<configuration>
@@ -2538,15 +2123,6 @@
 			</configuration>
 		</component>
 		<component>
-			<role>com.dianping.cat.home.dal.report.AlertSummaryDao</role>
-			<implementation>com.dianping.cat.home.dal.report.AlertSummaryDao</implementation>
-			<requirements>
-				<requirement>
-					<role>org.unidal.dal.jdbc.QueryEngine</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
 			<role>com.dianping.cat.home.dal.report.AlterationDao</role>
 			<implementation>com.dianping.cat.home.dal.report.AlterationDao</implementation>
 			<requirements>
@@ -2588,35 +2164,6 @@
 			<requirements>
 				<requirement>
 					<role>org.unidal.dal.jdbc.QueryEngine</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.AlarmManager</role>
-			<implementation>com.dianping.cat.report.alert.AlarmManager</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-			<implementation>com.dianping.cat.alarm.spi.config.AlertConfigManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.core.config.ConfigDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.config.content.ContentFetcher</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.config.BaseRuleHelper</role>
-			<implementation>com.dianping.cat.report.alert.config.BaseRuleHelper</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.alert.spi.config.UserDefinedRuleManager</role>
-			<implementation>com.dianping.cat.report.alert.spi.config.UserDefinedRuleManager</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.alarm.UserDefineRuleDao</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -3096,9 +2643,6 @@
 				<requirement>
 					<role>com.dianping.cat.mvc.PayloadNormalizer</role>
 				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.summary.AlertSummaryExecutor</role>
-				</requirement>
 			</requirements>
 		</component>
 		<component>
@@ -3143,34 +2687,6 @@
 					<role>com.dianping.cat.helper.JsonBuilder</role>
 				</requirement>
 			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.page.alert.Handler</role>
-			<implementation>com.dianping.cat.report.page.alert.Handler</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.page.alert.JspViewer</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.sender.SenderManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.AlertDao</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.report.page.alert.JspViewer</role>
-			<implementation>com.dianping.cat.report.page.alert.JspViewer</implementation>
-			<requirements>
-				<requirement>
-					<role>org.unidal.web.mvc.view.model.ModelHandler</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.AlertDao</role>
-			<implementation>com.dianping.cat.alarm.AlertDao</implementation>
 		</component>
 		<component>
 			<role>com.dianping.cat.report.page.overload.Handler</role>
@@ -3218,15 +2734,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.helper.JsonBuilder</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.home.dal.report.AlterationDao</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.service.AlertService</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.page.storage.display.StorageAlertInfoBuilder</role>
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.consumer.storage.builder.StorageBuilderManager</role>
@@ -3344,9 +2851,6 @@
 					<role>com.dianping.cat.report.page.business.graph.BusinessDataFetcher</role>
 				</requirement>
 				<requirement>
-					<role>com.dianping.cat.service.ProjectService</role>
-				</requirement>
-				<requirement>
 					<role>com.dianping.cat.system.page.business.config.BusinessTagConfigManager</role>
 				</requirement>
 				<requirement>
@@ -3360,9 +2864,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.report.graph.metric.DataExtractor</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.AlertManager</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -3492,18 +2993,6 @@
 					<role>com.dianping.cat.system.page.config.processor.HeartbeatConfigProcessor</role>
 				</requirement>
 				<requirement>
-					<role>com.dianping.cat.system.page.config.processor.AlertConfigProcessor</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.system.page.config.processor.TransactionConfigProcessor</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.system.page.config.processor.EventConfigProcessor</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.system.page.config.processor.StorageConfigProcessor</role>
-				</requirement>
-				<requirement>
 					<role>com.dianping.cat.home.dal.report.ConfigModificationDao</role>
 				</requirement>
 			</requirements>
@@ -3529,9 +3018,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.report.page.DomainGroupConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.SenderConfigManager</role>
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.report.page.storage.config.StorageGroupConfigManager</role>
@@ -3595,68 +3081,10 @@
 			<implementation>com.dianping.cat.system.page.config.processor.HeartbeatConfigProcessor</implementation>
 			<requirements>
 				<requirement>
-					<role>com.dianping.cat.report.alert.heartbeat.HeartbeatRuleConfigManager</role>
-				</requirement>
-				<requirement>
 					<role>com.dianping.cat.report.page.heartbeat.config.HeartbeatDisplayPolicyManager</role>
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.system.page.config.ConfigHtmlParser</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
-			<implementation>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</implementation>
-		</component>
-		<component>
-			<role>com.dianping.cat.system.page.config.processor.AlertConfigProcessor</role>
-			<implementation>com.dianping.cat.system.page.config.processor.AlertConfigProcessor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.config.AlertPolicyManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.system.page.config.ConfigHtmlParser</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.system.page.config.processor.TransactionConfigProcessor</role>
-			<implementation>com.dianping.cat.system.page.config.processor.TransactionConfigProcessor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.transaction.TransactionRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.system.page.config.processor.EventConfigProcessor</role>
-			<implementation>com.dianping.cat.system.page.config.processor.EventConfigProcessor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.report.alert.event.EventRuleConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
-				</requirement>
-			</requirements>
-		</component>
-		<component>
-			<role>com.dianping.cat.system.page.config.processor.StorageConfigProcessor</role>
-			<implementation>com.dianping.cat.system.page.config.processor.StorageConfigProcessor</implementation>
-			<requirements>
-				<requirement>
-					<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
 				</requirement>
 			</requirements>
 		</component>
@@ -3715,9 +3143,6 @@
 			<implementation>com.dianping.cat.system.page.business.Handler</implementation>
 			<requirements>
 				<requirement>
-					<role>com.dianping.cat.alarm.spi.decorator.RuleFTLDecorator</role>
-				</requirement>
-				<requirement>
 					<role>com.dianping.cat.system.page.business.JspViewer</role>
 				</requirement>
 				<requirement>
@@ -3728,9 +3153,6 @@
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.system.page.business.config.BusinessTagConfigManager</role>
-				</requirement>
-				<requirement>
-					<role>com.dianping.cat.report.alert.business.BusinessRuleConfigManager</role>
 				</requirement>
 				<requirement>
 					<role>com.dianping.cat.system.page.config.ConfigHtmlParser</role>

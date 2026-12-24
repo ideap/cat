@@ -23,9 +23,7 @@ public enum Action implements org.unidal.web.mvc.Action {
 
 	HOURLY_STORAGE_GRAPH("hourlyGraph"),
 
-	HISTORY_STORAGE("history"),
-
-	DASHBOARD("dashboard");
+	HISTORY_STORAGE("history");
 
 	private String m_name;
 

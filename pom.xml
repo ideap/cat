@@ -36,7 +36,6 @@
 		<module>cat-consumer</module>
 		<module>cat-hadoop</module>
 		<module>cat-home</module>
-		<module>cat-alarm</module>
 	</modules>
 	<dependencyManagement>
 		<dependencies>
@@ -58,11 +57,6 @@
 			<dependency>
 				<groupId>com.dianping.cat</groupId>
 				<artifactId>cat-consumer</artifactId>
-				<version>${project.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.dianping.cat</groupId>
-				<artifactId>cat-alarm</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

@@ -43,19 +43,6 @@
 					<td ><input name="businessItemConfig.viewOrder" id="businessItemConfig_viewOrder" value="${model.businessItemConfig.viewOrder}" required/></td>
 				</tr>
 				<tr>
-					<td style="text-align:right" class="text-success">是否告警</td>
-					<td >
-						<c:choose>
-							<c:when test="${model.businessItemConfig.alarm}">
-								<input type="radio" name="businessItemConfig_alarm" value="true" checked />是&nbsp;&nbsp;&nbsp;
-								<input type="radio" name="businessItemConfig_alarm" value="false" />否
-							</c:when>
-							<c:otherwise>
-						    	<input type="radio" name="businessItemConfig_alarm" value="true" />是&nbsp;&nbsp;&nbsp;
-								<input type="radio" name="businessItemConfig_alarm" value="false" checked />否
-							</c:otherwise>
-						</c:choose>
-					</td>
 					<td style="text-align:right" class="text-success" >显示次数曲线</td>
 					<td>
 						<c:choose>
@@ -129,7 +116,6 @@
                 + "&businessItemConfig.id=" + encodeURIComponent($("#businessItemConfig_id").val())
                 +  "&businessItemConfig.title=" + encodeURIComponent($("#businessItemConfig_title").val())
                 +  "&businessItemConfig.viewOrder=" + $("#businessItemConfig_viewOrder").val()
-                +  "&businessItemConfig.alarm=" + $('input:radio[name="businessItemConfig_alarm"]:checked').val()
                 +  "&businessItemConfig.showCount=" + $('input:radio[name="businessItemConfig_showCount"]:checked').val()
                 +  "&businessItemConfig.showAvg=" + $('input:radio[name="businessItemConfig_showAvg"]:checked').val()
                 +  "&businessItemConfig.showSum=" + $('input:radio[name="businessItemConfig_showSum"]:checked').val()

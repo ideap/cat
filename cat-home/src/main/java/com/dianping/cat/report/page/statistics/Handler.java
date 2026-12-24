@@ -29,7 +29,6 @@ import java.util.LinkedList;
 import java.util.List;
 
 import org.unidal.lookup.annotation.Inject;
-import org.unidal.lookup.util.StringUtils;
 import org.unidal.tuple.Pair;
 import org.unidal.web.mvc.PageHandler;
 import org.unidal.web.mvc.annotation.InboundActionMeta;
@@ -51,7 +50,6 @@ import com.dianping.cat.home.service.entity.ServiceReport;
 import com.dianping.cat.home.utilization.entity.UtilizationReport;
 import com.dianping.cat.mvc.PayloadNormalizer;
 import com.dianping.cat.report.ReportPage;
-import com.dianping.cat.report.alert.summary.AlertSummaryExecutor;
 import com.dianping.cat.report.page.statistics.service.ClientReportService;
 import com.dianping.cat.report.page.statistics.service.HeavyReportService;
 import com.dianping.cat.report.page.statistics.service.JarReportService;
@@ -86,9 +84,6 @@ public class Handler implements PageHandler<Context> {
 
 	@Inject
 	private PayloadNormalizer m_normalizePayload;
-
-	@Inject
-	private AlertSummaryExecutor m_executor;
 
 	private void buildHeavyInfo(Model model, Payload payload) {
 		HeavyReport heavyReport = queryHeavyReport(payload);
@@ -194,14 +189,6 @@ public class Handler implements PageHandler<Context> {
 		case UTILIZATION_REPORT:
 		case UTILIZATION_HISTORY_REPORT:
 			buildUtilizationInfo(model, payload);
-			break;
-		case ALERT_SUMMARY:
-			String domain = payload.getSummarydomain();
-
-			if (StringUtils.isNotEmpty(domain)) {
-				String summaryContent = m_executor.execute(domain, payload.getSummarytime(), payload.getSummaryemails());
-				model.setSummaryContent(summaryContent);
-			}
 			break;
 		case JAR_REPORT:
 			buildJarInfo(model, payload);

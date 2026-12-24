@@ -72,10 +72,6 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 
 	public final static String JOB_MACHINE = "job-machine";
 
-	public final static String SEND_MACHINE = "send-machine";
-
-	public final static String ALARM_MACHINE = "alarm-machine";
-
 	public final static String HDFS_ENABLED = "hdfs-enabled";
 
 	public final static String ROUTER_ADJUST_ENABLED = "router-adjust-enabled";
@@ -428,10 +424,6 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 		}
 	}
 
-	public boolean isAlertMachine() {
-		return Boolean.parseBoolean(getProperty(ALARM_MACHINE, "false"));
-	}
-
 	public boolean isHdfsOn() {
 		return Boolean.parseBoolean(getProperty(HDFS_ENABLED, "false"));
 	}
@@ -460,16 +452,11 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 		return "PigeonService".equals(type) || "Service".equals(type);
 	}
 
-	public boolean isSendMachine() {
-		return Boolean.parseBoolean(getProperty(SEND_MACHINE, "false"));
-	}
-
 	private void prepare() {
 		if (isLocalMode()) {
 			m_logger.warn("CAT server is running in LOCAL mode! No HDFS or MySQL will be accessed!");
 		}
 		m_logger.info("CAT server is running with hdfs," + isHdfsOn());
-		m_logger.info("CAT server is running with alert," + isAlertMachine());
 		m_logger.info("CAT server is running with job," + isJobMachine());
 
 		if (m_server != null) {

@@ -28,7 +28,6 @@ import org.unidal.lookup.util.StringUtils;
 
 import com.dianping.cat.Cat;
 import com.dianping.cat.Constants;
-import com.dianping.cat.alarm.spi.config.SenderConfigManager;
 import com.dianping.cat.config.ReportReloadConfigManager;
 import com.dianping.cat.config.sample.SampleConfigManager;
 import com.dianping.cat.config.server.ServerConfigManager;
@@ -55,9 +54,6 @@ public class GlobalConfigProcessor {
 
 	@Inject
 	private DomainGroupConfigManager m_domainGroupConfigManger;
-
-	@Inject
-	private SenderConfigManager m_senderConfigManager;
 
 	@Inject
 	private StorageGroupConfigManager m_groupConfigManager;
@@ -150,14 +146,6 @@ public class GlobalConfigProcessor {
 				model.setOpState(m_routerConfigManager.insert(routerConfig));
 			}
 			model.setContent(m_configHtmlParser.parse(m_routerConfigManager.getRouterConfig().toString()));
-			break;
-		case ALERT_SENDER_CONFIG_UPDATE:
-			String senderConfig = payload.getContent();
-
-			if (!StringUtils.isEmpty(senderConfig)) {
-				model.setOpState(m_senderConfigManager.insert(senderConfig));
-			}
-			model.setContent(m_configHtmlParser.parse(m_senderConfigManager.getConfig().toString()));
 			break;
 		case STORAGE_GROUP_CONFIG_UPDATE:
 			String storageGroup = payload.getContent();
