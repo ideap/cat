@@ -48,7 +48,6 @@ import com.dianping.cat.report.server.RemoteServersManager;
 import com.dianping.cat.report.task.DefaultRemoteServersUpdater;
 import com.dianping.cat.report.task.DefaultTaskConsumer;
 import com.dianping.cat.report.task.ReportFacade;
-import com.dianping.cat.report.task.cmdb.ProjectUpdateTask;
 import com.dianping.cat.report.task.reload.ReportReloadTask;
 import com.dianping.cat.report.task.reload.impl.BusinessReportReloader;
 import com.dianping.cat.report.task.reload.impl.CrossReportReloader;
@@ -83,8 +82,6 @@ public class ComponentsConfigurator extends AbstractJdbcResourceConfigurator {
 		all.add(A(DefaultGraphBuilder.class));
 
 		all.add(A(PayloadNormalizer.class));
-
-		all.add(A(ProjectUpdateTask.class));
 
 		all.add(A(ReportFacade.class));
 

@@ -5,16 +5,7 @@
 我们目前支持以下编程语言：
 
 * [Java](./java/README.zh-CN.md)
-* [C](./c/README.zh-CN.md)
-* [C++](./cpp/README.zh-CN.md)
 * [Python](./python/README.zh-CN.md)
-* [Go](./go/README.zh-CN.md)
-* [Node.js](./node.js/README.zh-CN.md)
-
-以下编程语言在我们的支持计划中：
-
-* PHP
-* C# (.net)
 
 ## 名词解释
 

@@ -4,5 +4,5 @@
 
 [新版Java客户端](../lib/java/README.md)
 
-多语言客户端（C/C++、Node.js、Python、Golang）请参考 lib 模块。
+多语言客户端（Java、Python）请参考 lib 模块。
 

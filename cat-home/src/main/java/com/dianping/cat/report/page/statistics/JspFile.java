@@ -37,10 +37,6 @@ public enum JspFile {
 
 	UTILIZATION_REPORT("/jsp/report/utilization/utilization.jsp"),
 
-	BROWSER_HISTORY_REPORT("/jsp/report/browser/browserHistory.jsp"),
-
-	BROWSER_REPORT("/jsp/report/browser/browser.jsp"),
-
 	ALERT_HISTORY_REPORT("/jsp/report/exceptionAlert/alertHistory.jsp"),
 
 	ALERT_REPORT_DETAIL("/jsp/report/exceptionAlert/exceptionDetail.jsp"),
