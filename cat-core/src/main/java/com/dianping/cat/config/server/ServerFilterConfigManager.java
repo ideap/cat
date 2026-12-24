@@ -184,7 +184,7 @@ public class ServerFilterConfigManager implements Initializable {
 	}
 
 	public boolean validateDomain(String domain) {
-		return !m_config.getDomains().contains(domain) && !m_config.getCrashLogDomains().containsKey(domain);
+		return !m_config.getDomains().contains(domain);
 	}
 
 }

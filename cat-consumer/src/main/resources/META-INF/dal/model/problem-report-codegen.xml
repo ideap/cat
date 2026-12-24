@@ -8,13 +8,14 @@
   </entity>
   <entity name="machine">
     <attribute name="ip" value-type="String" />
-    <entity-ref name="entry" type="list" names="entries" />
+    <entity-ref name="entity" type="list" names="entities" />
   </entity>
-  <entity name="entry">
+  <entity name="entity">
+    <attribute name="id" value-type="String" />
     <attribute name="type" value-type="String" />
     <attribute name="status" value-type="String" />
-    <entity-ref name="duration" type="list" names="durations" />
     <entity-ref name="thread" type="list" names="threads" />
+    <entity-ref name="duration" type="list" names="durations" />
   </entity>
   <entity name="thread">
     <attribute name="group-name" value-type="String" />

@@ -68,7 +68,8 @@ git clone --depth=1 https://github.com/dianping/cat.git
 
 - 上报协议：服务端解码 `NT1` 消息树、`NM1` 预聚合指标；`PT1` 文本协议仍保留，因为现行 Python 客户端仍包含文本编码器。
 - Logview：默认写入并读取当前本地存储引擎；打开 `hdfs-enabled` 时走当前 HDFS 存储引擎。旧版本地 bucket、旧 HDFS/HAR bucket 以及先旧后新的双读路径已移除。
-- 报表查询只读取当前二进制报表，不再做旧 Graph/Graph2 到 GraphTrend 的转换，也不再把 Problem 报表的 `entry` 转成 `entity`。
+- 报表查询只读取当前二进制报表。Transaction 报表使用 `range2` / `graph-trend`，Problem 报表使用 `entity`。
+- 服务端配置从 MySQL 的 `server-config` 读取；库中没有该配置时使用捆绑的 `server-config.xml`。
 
 > 1. 根目录下 cat-client 模块以后不再维护，下个大版本更新计划移除。新版Java客户端参考：lib/java
 > 2. 管理端、服务端、告警服务均使用 cat-home 模块部署即可

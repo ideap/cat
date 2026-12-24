@@ -203,10 +203,6 @@ public class NativeMessageCodec implements MessageCodec {
                 String type = ctx.readString(buf);
                 String name = ctx.readString(buf);
 
-                if ("System".equals(type) && name.startsWith("UploadMetric")) {
-                    name = "UploadMetric";
-                }
-
                 DefaultTransaction t = new DefaultTransaction(type, name);
 
                 t.setTimestamp(timestamp);

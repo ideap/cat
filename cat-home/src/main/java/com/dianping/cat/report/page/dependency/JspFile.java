@@ -23,11 +23,7 @@ public enum JspFile {
 
 	TOPOLOGY("/jsp/report/dependency/dependencyTopologyGraph.jsp"),
 
-	DEPENDENCY_DASHBOARD("/jsp/report/dependency/dependencyDashboard.jsp"),
-
-	PRODUCT_LINE("/jsp/report/dependency/dependencyProductLine.jsp"),
-
-	ERROR_DASHBOARD("/jsp/report/dependency/errorDashboard.jsp"),;
+	DEPENDENCY_DASHBOARD("/jsp/report/dependency/dependencyDashboard.jsp");
 
 	private String m_path;
 

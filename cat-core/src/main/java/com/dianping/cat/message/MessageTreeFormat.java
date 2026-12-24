@@ -47,10 +47,6 @@ public class MessageTreeFormat {
 					modifyTransactionName(t, UrlParser.format(name));
 
 					break;
-				} else if ("System".equals(type) && name.startsWith("UploadMetric")) {
-					modifyTransactionName(t, "UploadMetric");
-
-					break;
 				}
 			}
 		}

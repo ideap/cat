@@ -58,13 +58,11 @@ public class ServerConfigVisitor extends BaseVisitor {
 		StorageConfig s = m_specificServer.getStorage();
 
 		if (s != null) {
-			storage.setHarMode(s.getHarMode()).setLocalBaseDir(s.getLocalBaseDir())
-									.setLocalLogivewStorageTime(s.getLocalLogivewStorageTime());
+			storage.setLocalBaseDir(s.getLocalBaseDir()).setLocalLogivewStorageTime(s.getLocalLogivewStorageTime());
 			storage.setLocalReportStorageTime(s.getLocalReportStorageTime()).setMaxHdfsStorageTime(s.getMaxHdfsStorageTime())
 									.setUploadThread(s.getUploadThread());
 
 			storage.getHdfses().putAll(s.getHdfses());
-			storage.getHarfses().putAll(s.getHarfses());
 			storage.getProperties().putAll(s.getProperties());
 		}
 	}

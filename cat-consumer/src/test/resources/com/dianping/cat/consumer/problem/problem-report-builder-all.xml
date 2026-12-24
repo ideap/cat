@@ -1,26 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <problem-report domain="All" startTime="2012-06-26 16:00:00" endTime="2012-06-26 16:59:59">
    <machine ip="Cat">
-      <entry type="heartbeat" status="192.168.165.1">
-         <duration value="0" count="2">
-         </duration>
+      <entity id="heartbeat:192.168.165.1" type="heartbeat" status="192.168.165.1">
          <thread id="27">
             <segment id="53" count="2">
             </segment>
          </thread>
-      </entry>
-      <entry type="long-url" status="home">
+         <duration value="0" count="2">
+         </duration>
+      </entity>
+      <entity id="long-url:home" type="long-url" status="home">
+         <thread id="33">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
          <duration value="50" count="2">
          </duration>
+      </entity>
+      <entity id="long-url:p" type="long-url" status="p">
          <thread id="33">
+            <segment id="53" count="4">
+            </segment>
+         </thread>
+         <thread id="35">
             <segment id="53" count="2">
             </segment>
          </thread>
-      </entry>
-      <entry type="long-url" status="p">
+         <thread id="38">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
+         <thread id="36">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
+         <thread id="37">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
+         <thread id="86">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
+         <thread id="34">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
          <duration value="50" count="16">
          </duration>
+      </entity>
+      <entity id="url:p" type="url" status="p">
+         <thread id="34">
+            <segment id="53" count="4">
+            </segment>
+         </thread>
          <thread id="33">
+            <segment id="53" count="2">
+            </segment>
+         </thread>
+         <thread id="36">
             <segment id="53" count="4">
             </segment>
          </thread>
@@ -32,26 +70,18 @@
             <segment id="53" count="2">
             </segment>
          </thread>
-         <thread id="36">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
          <thread id="37">
-            <segment id="53" count="2">
+            <segment id="53" count="4">
             </segment>
          </thread>
          <thread id="86">
             <segment id="53" count="2">
             </segment>
          </thread>
-         <thread id="34">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
-      </entry>
-      <entry type="url" status="p">
          <duration value="0" count="20">
          </duration>
+      </entity>
+      <entity id="failure:MVC:OutboundPhase" type="failure" status="MVC:OutboundPhase">
          <thread id="34">
             <segment id="53" count="4">
             </segment>
@@ -80,10 +110,10 @@
             <segment id="53" count="2">
             </segment>
          </thread>
-      </entry>
-      <entry type="failure" status="MVC:OutboundPhase">
          <duration value="0" count="20">
          </duration>
+      </entity>
+      <entity id="error:java.lang.RuntimeException" type="error" status="java.lang.RuntimeException">
          <thread id="34">
             <segment id="53" count="4">
             </segment>
@@ -112,50 +142,18 @@
             <segment id="53" count="2">
             </segment>
          </thread>
-      </entry>
-      <entry type="error" status="java.lang.RuntimeException">
          <duration value="0" count="20">
          </duration>
+      </entity>
+      <entity id="long-url:t" type="long-url" status="t">
          <thread id="34">
             <segment id="53" count="4">
             </segment>
          </thread>
-         <thread id="33">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
-         <thread id="36">
-            <segment id="53" count="4">
-            </segment>
-         </thread>
-         <thread id="35">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
-         <thread id="38">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
-         <thread id="37">
-            <segment id="53" count="4">
-            </segment>
-         </thread>
-         <thread id="86">
-            <segment id="53" count="2">
-            </segment>
-         </thread>
-      </entry>
-      <entry type="long-url" status="t">
          <duration value="50" count="4">
          </duration>
-         <thread id="34">
-            <segment id="53" count="4">
-            </segment>
-         </thread>
-      </entry>
-      <entry type="long-url" status="model">
-         <duration value="50" count="4">
-         </duration>
+      </entity>
+      <entity id="long-url:model" type="long-url" status="model">
          <thread id="35">
             <segment id="53" count="2">
             </segment>
@@ -164,10 +162,10 @@
             <segment id="53" count="2">
             </segment>
          </thread>
-      </entry>
-      <entry type="long-url" status="m">
-         <duration value="50" count="2">
+         <duration value="50" count="4">
          </duration>
+      </entity>
+      <entity id="long-url:m" type="long-url" status="m">
          <thread id="34">
             <segment id="53" count="2">
             </segment>
@@ -178,6 +176,8 @@
             <segment id="53" count="1">
             </segment>
          </thread>
-      </entry>
+         <duration value="50" count="2">
+         </duration>
+      </entity>
    </machine>
 </problem-report>

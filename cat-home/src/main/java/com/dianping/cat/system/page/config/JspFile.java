@@ -57,8 +57,6 @@ public enum JspFile {
 
 	EXCEPTION_EXCLUDE_CONFIG("/jsp/system/exception/exceptionExcludeConfig.jsp"),
 
-	BUG_CONFIG_UPDATE("/jsp/system/bug/bugConfig.jsp"),
-
 	UTILIZATION_CONFIG_UPDATE("/jsp/system/utilization/utilizationConfig.jsp"),
 
 	TRANSACTION_RULE("/jsp/system/transactionRule/transactionRule.jsp"),

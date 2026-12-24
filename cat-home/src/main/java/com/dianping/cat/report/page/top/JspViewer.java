@@ -29,11 +29,9 @@ public class JspViewer extends BaseJspViewer<ReportPage, Action, Context, Model>
 
 		switch (action) {
 		case VIEW:
-			return JspFile.VIEW.getPath();
 		case API:
-			return JspFile.API.getPath();
 		case HEALTH:
-			return JspFile.API.getPath();
+			return JspFile.VIEW.getPath();
 		}
 
 		throw new RuntimeException("Unknown action: " + action);
