@@ -1,3 +1,1 @@
-+ DockerHub地址: https://hub.docker.com/r/meituaninc/cat
-+ docker镜像打包
-  + 进入项目根目录：docker build -f docker/Dockerfile -t cat:{tag} .
+单机镜像：构建 Vue 控制台和 Spring Boot 服务端，暴露 8080 与 2280。运行时需要可访问的 MySQL，并通过环境变量覆盖 `SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD`。
