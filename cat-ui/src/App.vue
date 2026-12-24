@@ -1,7 +1,10 @@
 <template>
   <div class="layout">
     <aside class="nav">
-      <h1>CAT</h1>
+      <div class="brand">
+        <h1>CAT</h1>
+        <p>采集与小时报表</p>
+      </div>
       <router-link to="/">概览</router-link>
       <router-link to="/transaction">Transaction</router-link>
       <router-link to="/event">Event</router-link>

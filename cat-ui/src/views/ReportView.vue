@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiGet, hourQuery } from '../api'
 
@@ -10,6 +10,8 @@ const period = ref('')
 const domains = ref<string[]>([])
 const report = ref<Record<string, unknown> | null>(null)
 const error = ref('')
+
+const items = computed(() => ((report.value?.items as Record<string, unknown>[]) || []))
 
 async function loadDomains() {
   const query = hourQuery(period.value)
@@ -48,57 +50,73 @@ watch(() => props.kind, load)
 
 <template>
   <section class="card">
-    <h2>{{ title }}</h2>
+    <div class="page-head">
+      <div>
+        <h2>{{ title }}</h2>
+        <p class="muted">按应用和小时查询</p>
+      </div>
+    </div>
     <div class="toolbar">
-      <select v-model="domain">
-        <option v-for="item in domains" :key="item" :value="item">{{ item }}</option>
-      </select>
-      <input v-model="period" />
+      <label class="field">应用
+        <select v-model="domain">
+          <option v-for="item in domains" :key="item" :value="item">{{ item }}</option>
+        </select>
+      </label>
+      <label class="field">小时
+        <input v-model="period" />
+      </label>
       <button @click="load">查询</button>
     </div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <table v-if="kind === 'transaction' || kind === 'event'">
-      <thead>
-        <tr>
-          <th>Type</th><th>Name</th><th>Count</th><th>Fail</th><th v-if="kind === 'transaction'">Avg(ms)</th><th>Logview</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(item, index) in ((report?.items as any[]) || [])" :key="index">
-          <td>{{ item.type }}</td>
-          <td>{{ item.name }}</td>
-          <td>{{ item.count }}</td>
-          <td>{{ item.failCount }}</td>
-          <td v-if="kind === 'transaction'">{{ item.avg }}</td>
-          <td><router-link v-if="item.sampleMessageId" :to="`/logview?messageId=${item.sampleMessageId}`">{{ item.sampleMessageId }}</router-link></td>
-        </tr>
-      </tbody>
-    </table>
-    <table v-else-if="kind === 'problem'">
-      <thead><tr><th>Status</th><th>Type</th><th>Name</th><th>Count</th><th>Logview</th></tr></thead>
-      <tbody>
-        <tr v-for="(item, index) in ((report?.items as any[]) || [])" :key="index">
-          <td>{{ item.status }}</td>
-          <td>{{ item.type }}</td>
-          <td>{{ item.name }}</td>
-          <td>{{ item.count }}</td>
-          <td>
-            <router-link v-for="id in item.messageIds || []" :key="id" :to="`/logview?messageId=${id}`">{{ id }} </router-link>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-    <table v-else>
-      <thead><tr><th>IP</th><th>Type</th><th>Name</th><th>Time</th><th>Data</th></tr></thead>
-      <tbody>
-        <tr v-for="(item, index) in ((report?.items as any[]) || [])" :key="index">
-          <td>{{ item.ip }}</td>
-          <td>{{ item.type }}</td>
-          <td>{{ item.name }}</td>
-          <td>{{ formatTime(item.timestamp) }}</td>
-          <td><pre>{{ item.data }}</pre></td>
-        </tr>
-      </tbody>
-    </table>
+    <p v-if="error" class="banner error">{{ error }}</p>
+    <div v-else-if="report && items.length === 0" class="empty">当前条件下没有{{ title }}数据</div>
+    <div v-else-if="kind === 'transaction' || kind === 'event'" class="table-wrap">
+      <table class="report">
+        <thead>
+          <tr>
+            <th>Type</th><th>Name</th><th class="num">Count</th><th class="num">Fail</th><th v-if="kind === 'transaction'" class="num">Avg(ms)</th><th>Logview</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, index) in items" :key="index">
+            <td>{{ item.type }}</td>
+            <td>{{ item.name }}</td>
+            <td class="num">{{ item.count }}</td>
+            <td class="num" :class="{ fail: Number(item.failCount) > 0 }">{{ item.failCount }}</td>
+            <td v-if="kind === 'transaction'" class="num">{{ item.avg }}</td>
+            <td class="mono"><router-link v-if="item.sampleMessageId" :to="`/logview?messageId=${item.sampleMessageId}`">{{ item.sampleMessageId }}</router-link></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div v-else-if="kind === 'problem'" class="table-wrap">
+      <table class="report">
+        <thead><tr><th>Status</th><th>Type</th><th>Name</th><th class="num">Count</th><th>Logview</th></tr></thead>
+        <tbody>
+          <tr v-for="(item, index) in items" :key="index">
+            <td>{{ item.status }}</td>
+            <td>{{ item.type }}</td>
+            <td>{{ item.name }}</td>
+            <td class="num">{{ item.count }}</td>
+            <td class="mono">
+              <router-link v-for="id in (item.messageIds as string[] || [])" :key="id" :to="`/logview?messageId=${id}`">{{ id }} </router-link>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div v-else class="table-wrap">
+      <table class="report">
+        <thead><tr><th>IP</th><th>Type</th><th>Name</th><th>Time</th><th>Data</th></tr></thead>
+        <tbody>
+          <tr v-for="(item, index) in items" :key="index">
+            <td class="mono">{{ item.ip }}</td>
+            <td>{{ item.type }}</td>
+            <td>{{ item.name }}</td>
+            <td class="time">{{ formatTime(Number(item.timestamp) || 0) }}</td>
+            <td><pre>{{ item.data }}</pre></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>

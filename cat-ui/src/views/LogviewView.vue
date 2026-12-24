@@ -13,6 +13,16 @@ interface Node {
   children?: Node[]
 }
 
+interface Row {
+  depth: number
+  kind: string
+  type: string
+  name: string
+  status: string
+  data: string
+  duration: string
+}
+
 const route = useRoute()
 const router = useRouter()
 const messageId = ref(String(route.query.messageId || ''))
@@ -33,14 +43,20 @@ async function load() {
   }
 }
 
-function lines(node: Node | undefined, depth = 0): string[] {
+function rows(node: Node | undefined, depth = 0): Row[] {
   if (!node) {
     return []
   }
-  const pad = '  '.repeat(depth)
-  const duration = node.durationMicros ? ` ${Math.round(node.durationMicros / 1000)}ms` : ''
-  const current = `${pad}${node.kind} ${node.type}:${node.name} [${node.status || ''}]${duration} ${node.data || ''}`
-  return [current, ...(node.children || []).flatMap(child => lines(child, depth + 1))]
+  const current: Row = {
+    depth,
+    kind: node.kind,
+    type: node.type,
+    name: node.name,
+    status: node.status || '',
+    data: node.data || '',
+    duration: node.durationMicros ? `${Math.round(node.durationMicros / 1000)}ms` : ''
+  }
+  return [current, ...(node.children || []).flatMap(child => rows(child, depth + 1))]
 }
 
 onMounted(load)
@@ -48,16 +64,35 @@ onMounted(load)
 
 <template>
   <section class="card">
-    <h2>Logview</h2>
+    <div class="page-head">
+      <div>
+        <h2>Logview</h2>
+        <p class="muted">按 messageId 回看消息树</p>
+      </div>
+    </div>
     <div class="toolbar">
-      <input v-model="messageId" placeholder="messageId" style="min-width: 360px" />
+      <label class="field" style="flex: 1; min-width: 240px;">messageId
+        <input v-model="messageId" placeholder="messageId" />
+      </label>
       <button @click="load">查询</button>
     </div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <div v-if="tree">
-      <p class="muted">{{ tree.domain }} / {{ tree.ip }} / {{ tree.messageId }}</p>
+    <p v-if="error" class="banner error">{{ error }}</p>
+    <div v-else-if="!messageId" class="empty">输入 messageId 后查询</div>
+    <div v-else-if="tree">
+      <p class="meta">
+        <span>{{ tree.domain }}</span>
+        <span>{{ tree.ip }}</span>
+        <span class="mono">{{ tree.messageId }}</span>
+      </p>
       <div class="tree">
-        <div v-for="(line, index) in lines(tree.message as Node)" :key="index">{{ line }}</div>
+        <div v-for="(row, index) in rows(tree.message as Node)" :key="index" class="tree-row">
+          <div class="tree-name" :style="{ paddingLeft: `${row.depth * 16}px` }">
+            <span class="kind" :class="row.kind">{{ row.kind }}</span>{{ row.type }}:{{ row.name }}
+          </div>
+          <div class="tree-status" :class="{ bad: row.status && row.status !== '0' }">{{ row.status || '-' }}</div>
+          <div>{{ row.duration || '-' }}</div>
+          <div class="tree-data">{{ row.data }}</div>
+        </div>
       </div>
     </div>
   </section>

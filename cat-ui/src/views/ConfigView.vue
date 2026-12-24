@@ -37,14 +37,30 @@ onMounted(load)
 
 <template>
   <section class="card">
-    <h2>运行配置</h2>
-    <p class="muted">TCP {{ form.tcpPort }} / HTTP {{ form.httpPort }} / Logview {{ form.logviewDir }}</p>
-    <div class="toolbar"><label>对外 IP <input v-model="form.advertiseIp" /></label></div>
-    <div class="toolbar"><label>采样率 <input v-model.number="form.sample" type="number" step="0.1" min="0" max="1" /></label></div>
-    <div class="toolbar"><label>Logview 保留小时 <input v-model.number="form.logviewKeepHours" type="number" min="1" /></label></div>
-    <div class="toolbar"><label>长调用阈值(ms) <input v-model.number="form.longTransactionMs" type="number" min="1" /></label></div>
-    <button @click="save">保存</button>
-    <p v-if="message" class="ok">{{ message }}</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <div class="page-head">
+      <div>
+        <h2>运行配置</h2>
+        <p class="muted">TCP {{ form.tcpPort }} / HTTP {{ form.httpPort }} / Logview {{ form.logviewDir }}</p>
+      </div>
+    </div>
+    <div class="form-grid">
+      <label class="field">对外 IP
+        <input v-model="form.advertiseIp" />
+      </label>
+      <label class="field">采样率
+        <input v-model.number="form.sample" type="number" step="0.1" min="0" max="1" />
+      </label>
+      <label class="field">Logview 保留小时
+        <input v-model.number="form.logviewKeepHours" type="number" min="1" />
+      </label>
+      <label class="field">长调用阈值(ms)
+        <input v-model.number="form.longTransactionMs" type="number" min="1" />
+      </label>
+    </div>
+    <div class="form-actions">
+      <button @click="save">保存</button>
+    </div>
+    <p v-if="message" class="banner ok">{{ message }}</p>
+    <p v-if="error" class="banner error">{{ error }}</p>
   </section>
 </template>
