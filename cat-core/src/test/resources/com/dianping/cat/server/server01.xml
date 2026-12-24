@@ -3,8 +3,6 @@
    <properties>
       <property name="local-mode" value="true"/>
       <property name="job-machine" value="true"/>
-      <property name="send-machine" value="true"/>
-      <property name="alarm-machine" value="true"/>
       <property name="hdfs-enabled" value="true"/>
       <property name="remote-servers" value="127.0.0.1:2281"/>
       <property name="ldap" value="ldap://ldap.dianpingoa.com/DC=dianpingoa,DC=com"/>

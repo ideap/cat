@@ -30,7 +30,6 @@ import org.codehaus.plexus.logging.LogEnabled;
 import org.codehaus.plexus.logging.Logger;
 import org.unidal.lookup.annotation.Inject;
 
-import com.dianping.cat.alarm.spi.AlertManager;
 import com.dianping.cat.helper.TimeHelper;
 import com.dianping.cat.report.graph.LineChart;
 import com.dianping.cat.report.page.metric.service.BaselineService;
@@ -41,9 +40,6 @@ public abstract class AbstractGraphCreator implements LogEnabled {
 
 	@Inject
 	protected DataExtractor m_dataExtractor;
-
-	@Inject
-	protected AlertManager m_alertManager;
 
 	protected int m_lastMinute = 6;
 

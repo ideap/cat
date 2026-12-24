@@ -20,7 +20,7 @@
 <res:useJs value="${res.js.local['jqxcombobox.js']}" target="head-js" />
 <script type="text/javascript">
 		$(document).ready(function() {
-		$('#alert_config').addClass('active open');
+		$('#application_config').addClass('active open');
 		$('#exception').addClass('active');
 
 		$.widget( "custom.catcomplete", $.ui.autocomplete, {
@@ -69,7 +69,7 @@
 <form name="exceptionConfig" id="form" method="post"
 	action="${model.pageUri}?op=exceptionThresholdUpdateSubmit&type=threshold">
 	<h4 class="text-center text-danger" id="state">&nbsp;</h4>
-	<h4 class="text-center text-danger">修改异常报警配置信息</h4>
+	<h4 class="text-center text-danger">修改异常配置信息</h4>
 	<table class="table table-striped table-condensed   table-hover">
 	<c:set  var="action" value="exceptionThresholdUpdate"/>
 		<tr>

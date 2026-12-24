@@ -53,8 +53,6 @@ public enum ReportPage implements Page {
 
 	MONITOR("monitor", "monitor", "Monitor", "Monitor", true),
 
-	ALERT("alert", "alert", "Alert", "Alert", true),
-
 	OVERLOAD("overload", "overload", "Overload", "Overload", true),
 
 	STORAGE("storage", "storage", "Storage", "Storage", true),

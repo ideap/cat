@@ -34,7 +34,6 @@ import org.unidal.lookup.annotation.Inject;
 import org.unidal.lookup.annotation.Named;
 
 import com.dianping.cat.Cat;
-import com.dianping.cat.config.server.ServerConfigManager;
 import com.dianping.cat.configuration.business.entity.BusinessItemConfig;
 import com.dianping.cat.configuration.business.entity.BusinessReportConfig;
 import com.dianping.cat.configuration.business.transform.DefaultSaxParser;
@@ -55,8 +54,6 @@ public class BusinessConfigManager extends ContainerHolder implements Initializa
 	private Map<String, Set<String>> m_domains = new ConcurrentHashMap<String, Set<String>>();
 
 	private Map<String, BusinessReportConfig> m_configs = new ConcurrentHashMap<String, BusinessReportConfig>();
-
-	private boolean m_alertMachine;
 
 	private BusinessItemConfig buildBusinessItemConfig(String key, ConfigItem item) {
 		BusinessItemConfig config = new BusinessItemConfig();
@@ -112,9 +109,6 @@ public class BusinessConfigManager extends ContainerHolder implements Initializa
 
 	@Override
 	public void initialize() throws InitializationException {
-		ServerConfigManager serverConfigManager = lookup(ServerConfigManager.class);
-		m_alertMachine = serverConfigManager.isAlertMachine();
-
 		loadData();
 
 		TimerSyncTask.getInstance().register(new SyncHandler() {
@@ -156,9 +150,7 @@ public class BusinessConfigManager extends ContainerHolder implements Initializa
 	}
 
 	private void cacheConfigs(BusinessReportConfig businessReportConfig, String domain) {
-		if (m_alertMachine) {
-			m_configs.put(domain, businessReportConfig);
-		}
+		m_configs.put(domain, businessReportConfig);
 	}
 
 	public boolean insertBusinessConfigIfNotExist(String domain, String key, ConfigItem item) {
@@ -210,9 +202,9 @@ public class BusinessConfigManager extends ContainerHolder implements Initializa
 		BusinessReportConfig businessReportConfig = null;
 
 		try {
-			if (m_alertMachine) {
-				businessReportConfig = m_configs.get(domain);
-			} else {
+			businessReportConfig = m_configs.get(domain);
+
+			if (businessReportConfig == null) {
 				BusinessConfig config = m_configDao.findByNameDomain(BASE_CONFIG, domain, BusinessConfigEntity.READSET_FULL);
 
 				businessReportConfig = DefaultSaxParser.parse(config.getContent());

@@ -19,7 +19,7 @@
     <res:useJs value="${res.js.local['jqxcombobox.js']}" target="head-js" />
 <script type="text/javascript">
 		$(document).ready(function() {
-		$('#alert_config').addClass('active open');
+		$('#application_config').addClass('active open');
 		$('#exception').addClass('active');
 		
 		$.widget( "custom.catcomplete", $.ui.autocomplete, {
@@ -73,7 +73,7 @@
 <form name="exceptionConfig" id="form" method="post"
 	action="${model.pageUri}?op=exceptionExcludeUpdateSubmit&domain=${payload.domain}&exception=${payload.exception}&type=exclude">
 	<h4 class="text-center text-danger" id="state">&nbsp;</h4>
-	<h4 class="text-center text-danger">修改异常报警配置信息</h4>
+	<h4 class="text-center text-danger">修改异常配置信息</h4>
 	<table class="table table-striped table-condensed   table-hover">
 		<tr>
 			<td style="text-align:right" class="text-success" width="20%">项目名称</td>

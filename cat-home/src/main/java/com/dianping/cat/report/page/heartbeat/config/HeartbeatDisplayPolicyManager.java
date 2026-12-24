@@ -127,21 +127,6 @@ public class HeartbeatDisplayPolicyManager implements Initializable {
 		return null;
 	}
 
-	public List<String> queryAlertMetrics() {
-		List<String> metrics = new ArrayList<String>();
-
-		for (Group group : m_config.getGroups().values()) {
-			String groupId = group.getId();
-
-			for (Metric metric : group.getMetrics().values()) {
-				if (metric.isAlert()) {
-					metrics.add(groupId + ":" + metric.getId());
-				}
-			}
-		}
-		return metrics;
-	}
-
 	public int queryUnit(String groupName, String metricName) {
 		Group group = m_config.findGroup(groupName);
 

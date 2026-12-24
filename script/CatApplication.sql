@@ -191,28 +191,6 @@ CREATE TABLE `alteration` (
   KEY `ind_date_domain_host` (`date`,`domain`,`hostname`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='变更表';
 
-CREATE TABLE `alert` (
-  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '自增长ID',
-  `domain` varchar(128) NOT NULL COMMENT '告警项目',
-  `alert_time` datetime NOT NULL COMMENT '告警时间',
-  `category` varchar(64) NOT NULL COMMENT '告警分类:network/business/system/exception -alert',
-  `type` varchar(64) NOT NULL COMMENT '告警类型:error/warning',
-  `content` longtext NOT NULL COMMENT '告警内容',
-  `metric` varchar(128) NOT NULL COMMENT '告警指标',
-  `creation_date` datetime NOT NULL COMMENT '数据插入时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_alert_time_category_domain` (`alert_time`,`category`,`domain`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='存储告警信息';
-
-CREATE TABLE `alert_summary` (
-  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '自增长ID',
-  `domain` varchar(128) NOT NULL COMMENT '告警项目',
-  `alert_time` datetime NOT NULL COMMENT '告警时间',
-  `content` longtext NOT NULL COMMENT '统一告警内容',
-  `creation_date` datetime NOT NULL COMMENT '数据插入时间',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='统一告警信息';
-
 CREATE TABLE `operation` (
   `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '自增长ID',
   `user` varchar(128) NOT NULL COMMENT '用户名',
@@ -245,13 +223,6 @@ CREATE TABLE `config_modification` (
   `creation_date` datetime NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='配置修改记录表';
-
-CREATE TABLE `user_define_rule` (
-  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '自增长ID',
-  `content` text NOT NULL COMMENT '用户定义规则',
-  `creation_date` datetime NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='用户定义规则表';
 
 CREATE TABLE `business_config` (
   `id` int(11) NOT NULL AUTO_INCREMENT,

@@ -50,7 +50,7 @@
 				
 				var action = '${payload.action.name}';
 
-				if (action == 'addSubmit'	|| action == 'alertRuleAddSubmit' ||
+				if (action == 'addSubmit'	||
 					action == 'customAddSubmit' || action == 'customDelete' || action == 'delete') {
 					var state = '${model.opState}';
 					if (state == 'Success') {
@@ -97,14 +97,12 @@
 			</tr>
 		</table>
 		</form>
-	    <h4 class="text-center text-danger">业务大盘标签会默认进行基线告警</h4>
 	    <h4 class="text-center text-danger" id="state">&nbsp;</h4>
      	<table class="table table-striped table-condensed table-bordered table-hover">
      		<tr class="text-success">
      			<th width="9%"><h5 class='text-center'>项目</h5></th>
      			<th width="4%"><h5 class='text-center'>显示顺序</h5></th>
      			<th width="4%"><h5 class='text-center'>敏感数据</h5></th>
-     			<th width="4%"><h5 class='text-center'>是否告警</h5></th>
      			<th width="12%"><h5 class='text-center'>BusinessKey</h5></th>
      			<th width="16%"><h5 class='text-center'>标题</h5></th>
      			<th width="18%"><h5 class='text-center'>标签</h5></th>
@@ -127,14 +125,6 @@
      					<span>否</span>
      				</c:if>
      			</td>
-     			<td>
-     				<c:if test="${config.alarm}">
-     					<span class="text-danger">是</span>
-     				</c:if>
-     				<c:if test="${config.alarm == false}">
-     					<span>否</span>
-     				</c:if>
-     			</td>
      			<td style="word-wrap:break-word;word-break:break-all;">${config.id}</td>
      			<td style="word-wrap:break-word;word-break:break-all;">${config.title}</td>
      			<td>
@@ -147,20 +137,17 @@
      			<td align='right'>
      				<c:if test="${config.showCount}">
      					<span class="dashboard">&nbsp;&nbsp;&nbsp;&nbsp;</span>
-     				</c:if>&nbsp;&nbsp;&nbsp;&nbsp;
-     				<a href="?op=alertRuleAdd&key=${config.id}&domain=${payload.domain}&attributes=COUNT" id="alertRule" class="btn btn-primary btn-xs">告警</a>
+     				</c:if>
      			</td>
      			<td align='right'>
      				<c:if test="${config.showAvg}">
      					<span class="dashboard">&nbsp;&nbsp;&nbsp;&nbsp;</span>
-     				</c:if>&nbsp;&nbsp;&nbsp;&nbsp;
-	     			<a href="?op=alertRuleAdd&key=${config.id}&domain=${payload.domain}&attributes=AVG" id="alertRule" class="btn btn-primary btn-xs">告警</a>
+     				</c:if>
      			</td>
      			<td align='right'>
      				<c:if test="${config.showSum}">
      					<span class="dashboard">&nbsp;&nbsp;&nbsp;&nbsp;</span>
-     				</c:if>&nbsp;&nbsp;&nbsp;&nbsp;
-	     			<a href="?op=alertRuleAdd&key=${config.id}&domain=${payload.domain}&attributes=SUM" id="alertRule" class="btn btn-primary btn-xs">告警</a>
+     				</c:if>
      			</td>
 	     		<td style="text-align:center;white-space: nowrap">
 		      		<a href="?op=add&key=${config.id}&domain=${payload.domain}" class="btn btn-primary btn-xs">
@@ -182,14 +169,6 @@
      					<span>否</span>
      				</c:if>
      			</td>
-     			<td>
-					<c:if test="${config.alarm}">
-     					<span class="text-danger">是</span>
-     				</c:if>
-     				<c:if test="${config.alarm == false}">
-     					<span>否</span>
-     				</c:if>     			
-     			</td>
      			<td style="word-wrap:break-word;word-break:break-all;">${config.id}</td>
      			<td style="word-wrap:break-word;word-break:break-all;">${config.title}</td>
      			<td>
@@ -202,7 +181,7 @@
      			<td align='center'></td>
      			<td align='center'>
      				<span class="dashboard">&nbsp;&nbsp;&nbsp;&nbsp;</span>
-     				<a href="?op=alertRuleAdd&key=${config.id}&domain=${payload.domain}&attributes=AVG" id="alertRule" class="btn btn-primary btn-xs">告警</a>
+     			</td>
      			<td align='center'>
      			</td>
 	     		<td style="text-align:center;white-space: nowrap">

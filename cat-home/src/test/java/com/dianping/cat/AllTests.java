@@ -26,10 +26,6 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Suite;
 import org.junit.runners.Suite.SuiteClasses;
 
-import com.dianping.cat.report.alert.ExtractDataTest;
-import com.dianping.cat.report.alert.JudgeTimeTest;
-import com.dianping.cat.report.alert.MetricIdAndRuleMappingTest;
-import com.dianping.cat.report.alert.RuleConfigTest;
 import com.dianping.cat.report.graph.ValueTranslaterTest;
 import com.dianping.cat.report.page.cross.CrossReportMergerTest;
 import com.dianping.cat.report.page.event.EventReportFilterTest;
@@ -46,7 +42,6 @@ import com.dianping.cat.report.task.event.EventGraphCreatorTest;
 import com.dianping.cat.report.task.event.HistoryEventMergerTest;
 import com.dianping.cat.report.task.heartbeat.HeartbeatDailyMergerTest;
 import com.dianping.cat.report.task.heavy.HeavyReportBuilderTest;
-import com.dianping.cat.report.task.metric.AlertConfigTest;
 import com.dianping.cat.report.task.problem.ProblemReportDailyGraphCreatorTest;
 import com.dianping.cat.report.task.problem.ProblemReportHourlyGraphCreatorTest;
 import com.dianping.cat.report.task.service.ServiceReportMergerTest;
@@ -104,21 +99,9 @@ import com.dianping.cat.report.task.transaction.TransactionReportGraphCreatorTes
 
 						HistoryStorageReportMergerTest.class,
 
-						AlertConfigTest.class,
-
 						HeavyReportBuilderTest.class,
 
-						RuleConfigTest.class,
-
-						AlertConfigTest.class,
-
-						HeartbeatDailyMergerTest.class,
-
-						MetricIdAndRuleMappingTest.class,
-
-						ExtractDataTest.class,
-
-						JudgeTimeTest.class })
+						HeartbeatDailyMergerTest.class })
 public class AllTests {
 
 	@BeforeClass

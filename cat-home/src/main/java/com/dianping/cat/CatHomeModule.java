@@ -29,7 +29,6 @@ import com.dianping.cat.analysis.TcpSocketReceiver;
 import com.dianping.cat.config.server.ServerConfigManager;
 import com.dianping.cat.consumer.CatConsumerModule;
 import com.dianping.cat.hadoop.CatHadoopModule;
-import com.dianping.cat.report.alert.AlarmManager;
 import com.dianping.cat.report.task.DefaultTaskConsumer;
 import com.dianping.cat.report.task.reload.ReportReloadTask;
 
@@ -50,12 +49,6 @@ public class CatHomeModule extends AbstractModule {
 			DefaultTaskConsumer taskConsumer = ctx.lookup(DefaultTaskConsumer.class);
 
 			Threads.forGroup("Cat").start(taskConsumer);
-		}
-
-		AlarmManager alarmManager = ctx.lookup(AlarmManager.class);
-
-		if (serverConfigManager.isAlertMachine()) {
-			alarmManager.startAlarm();
 		}
 
 		final MessageConsumer consumer = ctx.lookup(MessageConsumer.class);

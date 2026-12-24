@@ -35,18 +35,6 @@ public enum JspFile {
 
 	STORAGE_GROUP_CONFIG_UPDATE("/jsp/system/storage/storageGroupConfig.jsp"),
 
-	HEARTBEAT_RULE_CONFIG_LIST("/jsp/system/heartbeat/heartbeatConfigs.jsp"),
-
-	HEARTBEAT_RULE_ADD_OR_UPDATE("/jsp/system/heartbeat/heartbeatRuleAdd.jsp"),
-
-	HEARTBEAT_RULE_ADD_OR_UPDATE_SUBMIT("/jsp/system/heartbeat/heartbeatConfigs.jsp"),
-
-	HEARTBEAT_RULE_DELETE("/jsp/system/heartbeat/heartbeatConfigs.jsp"),
-
-	ALERT_DEFAULT_RECEIVERS("/jsp/system/defaultReceiver/alertDefaultReceivers.jsp"),
-
-	ALERT_POLICY("/jsp/system/alert/policy.jsp"),
-
 	DISPLAY_POLICY("/jsp/system/display/policy.jsp"),
 
 	EXCEPTION_THRESHOLD("/jsp/system/exception/exceptionThreshold.jsp"),
@@ -59,23 +47,9 @@ public enum JspFile {
 
 	UTILIZATION_CONFIG_UPDATE("/jsp/system/utilization/utilizationConfig.jsp"),
 
-	TRANSACTION_RULE("/jsp/system/transactionRule/transactionRule.jsp"),
-
-	TRANSACTION_RULE_UPDATE("/jsp/system/transactionRule/transactionRuleUpdate.jsp"),
-
-	EVENT_RULE("/jsp/system/eventRule/eventRule.jsp"),
-
-	EVENT_RULE_UPDATE("/jsp/system/eventRule/eventRuleUpdate.jsp"),
-
-	STORAGE_RULE("/jsp/system/storageRule/storageRule.jsp"),
-
-	STORAGE_RULE_UPDATE("/jsp/system/storageRule/storageRuleUpdate.jsp"),
-
 	ROUTER_CONFIG_UPDATE("/jsp/system/router/routerConfig.jsp"),
 
 	SAMPLE_CONFIG_UPDATE("/jsp/system/sample/sampleConfig.jsp"),
-
-	SENDER_CONFIG_UPDATE("/jsp/system/sender/senderConfig.jsp"),
 
 	DOMAIN_GROUP_CONFIG_LIST("/jsp/system/domainGroup/domainGroupConfig.jsp"),
 

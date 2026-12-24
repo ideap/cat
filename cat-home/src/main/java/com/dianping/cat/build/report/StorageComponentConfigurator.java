@@ -27,7 +27,6 @@ import org.unidal.lookup.configuration.Component;
 import com.dianping.cat.config.server.ServerConfigManager;
 import com.dianping.cat.consumer.storage.StorageAnalyzer;
 import com.dianping.cat.report.page.storage.config.StorageGroupConfigManager;
-import com.dianping.cat.report.page.storage.display.StorageAlertInfoBuilder;
 import com.dianping.cat.report.page.storage.service.CompositeStorageService;
 import com.dianping.cat.report.page.storage.service.HistoricalStorageService;
 import com.dianping.cat.report.page.storage.service.LocalStorageService;
@@ -53,8 +52,6 @@ public class StorageComponentConfigurator extends AbstractResourceConfigurator {
 		all.add(A(StorageReportBuilder.class));
 
 		all.add(A(StorageReportService.class));
-
-		all.add(A(StorageAlertInfoBuilder.class));
 
 		return all;
 	}

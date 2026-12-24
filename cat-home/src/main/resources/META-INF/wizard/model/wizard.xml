@@ -30,11 +30,6 @@
    <model package="com.dianping.cat.home.metricAggregation" name="metric-aggregation-config">
       <sample-model>src/main/resources/config/default-metric-aggregation-config.xml</sample-model>
    </model>
-   <model package="com.dianping.cat.home.alertReport" name="alert-report">
-      <sample-model>src/test/resources/com/dianping/cat/report/task/exceptionAlert/alert-report.xml</sample-model>
-   </model>
-   <model package="com.dianping.cat.home.alertsummary" name="alertsummary">
-   </model>
    <model package="com.dianping.cat.home.router" name="router">
       <sample-model>src/test/resources/config/router-config.xml</sample-model>
    </model>
@@ -61,9 +56,6 @@
    </model>
    <model package="com.dianping.cat.home.storage" name="storage-group-config">
       <sample-model>src/main/resources/config/storageGroup.xml</sample-model>
-   </model>
-   <model package="com.dianping.cat.home.storage.alert" name="storage-alert-info">
-      <sample-model>src/test/resources/com/dianping/cat/report/page/storage/storageAlertInfo.xml</sample-model>
    </model>
    <model package="com.dianping.cat.home.service.client" name="client-report">
       <sample-model>src/test/resources/com/dianping/cat/report/page/service/client-report.xml</sample-model>

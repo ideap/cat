@@ -34,8 +34,6 @@ public class JspViewer extends BaseJspViewer<ReportPage, Action, Context, Model>
 			return JspFile.HOURL_GRAPH.getPath();
 		case HISTORY_STORAGE:
 			return JspFile.HISTORY_REPORT.getPath();
-		case DASHBOARD:
-			return JspFile.DASHBOARD.getPath();
 		}
 		throw new RuntimeException("Unknown action: " + action);
 	}

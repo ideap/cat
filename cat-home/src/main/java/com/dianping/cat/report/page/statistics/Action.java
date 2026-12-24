@@ -36,9 +36,7 @@ public enum Action implements org.unidal.web.mvc.Action {
 
 	JAR_REPORT(Constants.REPORT_JAR),
 
-	UTILIZATION_HISTORY_REPORT("historyUtilization"),
-
-	ALERT_SUMMARY("summary");
+	UTILIZATION_HISTORY_REPORT("historyUtilization");
 
 	private String m_name;
 

@@ -36,14 +36,10 @@ import com.dianping.cat.helper.JsonBuilder;
 import com.dianping.cat.home.dal.report.ConfigModification;
 import com.dianping.cat.home.dal.report.ConfigModificationDao;
 import com.dianping.cat.system.SystemPage;
-import com.dianping.cat.system.page.config.processor.AlertConfigProcessor;
 import com.dianping.cat.system.page.config.processor.DependencyConfigProcessor;
-import com.dianping.cat.system.page.config.processor.EventConfigProcessor;
 import com.dianping.cat.system.page.config.processor.ExceptionConfigProcessor;
 import com.dianping.cat.system.page.config.processor.GlobalConfigProcessor;
 import com.dianping.cat.system.page.config.processor.HeartbeatConfigProcessor;
-import com.dianping.cat.system.page.config.processor.StorageConfigProcessor;
-import com.dianping.cat.system.page.config.processor.TransactionConfigProcessor;
 
 public class Handler implements PageHandler<Context> {
 	@Inject
@@ -60,18 +56,6 @@ public class Handler implements PageHandler<Context> {
 
 	@Inject
 	private HeartbeatConfigProcessor m_heartbeatConfigProcessor;
-
-	@Inject
-	private AlertConfigProcessor m_alertConfigProcessor;
-
-	@Inject
-	private TransactionConfigProcessor m_transactionConfigProcessor;
-
-	@Inject
-	private EventConfigProcessor m_eventConfigProcessor;
-
-	@Inject
-	private StorageConfigProcessor m_storageConfigProcessor;
 
 	@Inject
 	private ConfigModificationDao m_configModificationDao;
@@ -106,7 +90,6 @@ public class Handler implements PageHandler<Context> {
 		case DOMAIN_GROUP_CONFIG_DELETE:
 		case DOMAIN_GROUP_CONFIG_SUBMIT:
 		case ROUTER_CONFIG_UPDATE:
-		case ALERT_SENDER_CONFIG_UPDATE:
 		case STORAGE_GROUP_CONFIG_UPDATE:
 		case SERVER_FILTER_CONFIG_UPDATE:
 		case SERVER_CONFIG_UPDATE:
@@ -139,38 +122,8 @@ public class Handler implements PageHandler<Context> {
 			m_exceptionConfigProcessor.process(action, payload, model);
 			break;
 
-		case HEARTBEAT_RULE_CONFIG_LIST:
-		case HEARTBEAT_RULE_ADD_OR_UPDATE:
-		case HEARTBEAT_RULE_ADD_OR_UPDATE_SUBMIT:
-		case HEARTBEAT_RULE_DELETE:
 		case HEARTBEAT_DISPLAY_POLICY:
 			m_heartbeatConfigProcessor.process(action, payload, model);
-			break;
-
-		case STORAGE_RULE:
-		case STORAGE_RULE_ADD_OR_UPDATE:
-		case STORAGE_RULE_ADD_OR_UPDATE_SUBMIT:
-		case STORAGE_RULE_DELETE:
-			m_storageConfigProcessor.process(action, payload, model);
-			break;
-
-		case TRANSACTION_RULE:
-		case TRANSACTION_RULE_ADD_OR_UPDATE:
-		case TRANSACTION_RULE_ADD_OR_UPDATE_SUBMIT:
-		case TRANSACTION_RULE_DELETE:
-			m_transactionConfigProcessor.process(action, payload, model);
-			break;
-
-		case EVENT_RULE:
-		case EVENT_RULE_ADD_OR_UPDATE:
-		case EVENT_RULE_ADD_OR_UPDATE_SUBMIT:
-		case EVENT_RULE_DELETE:
-			m_eventConfigProcessor.process(action, payload, model);
-			break;
-
-		case ALERT_DEFAULT_RECEIVERS:
-		case ALERT_POLICY:
-			m_alertConfigProcessor.process(action, payload, model);
 			break;
 		}
 		m_jspViewer.view(ctx, model);

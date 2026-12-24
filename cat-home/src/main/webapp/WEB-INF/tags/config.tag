@@ -59,34 +59,9 @@
 							<%-- <li id="allReportConfig"><a href="/cat/s/config?op=allReportConfig">
 								<i class="menu-icon fa fa-caret-right"></i>报表合并配置</a>
 								<b class="arrow"></b></li> --%>
-						</ul>
-					</li>
-					<li id="alert_config" class="hsub">
-					<a href="/cat/s/config?op=metricConfigList" class="dropdown-toggle"> <i class="menu-icon fa fa-bolt"></i> <span class="menu-text">应用告警配置</span>
-						<b class="arrow fa fa-angle-down"></b>
-					</a> <b class="arrow"></b>
-						<ul class="submenu">
-							<li id="transactionRule"><a href="/cat/s/config?op=transactionRule">
-								<i class="menu-icon fa fa-caret-right"></i>Transaction告警</a>
-								<b class="arrow"></b></li>
-							<li id="eventRule"><a href="/cat/s/config?op=eventRule">
-								<i class="menu-icon fa fa-caret-right"></i>Event告警</a>
-								<b class="arrow"></b></li>
 							<li id="exception"><a href="/cat/s/config?op=exception">
-								<i class="menu-icon fa fa-caret-right"></i>异常告警配置</a>
+								<i class="menu-icon fa fa-caret-right"></i>异常配置</a>
 								<b class="arrow"></b></li>
-							<li id="heartbeatRuleConfigList"><a href="/cat/s/config?op=heartbeatRuleConfigList">
-								<i class="menu-icon fa fa-caret-right"></i>心跳告警配置</a>
-								<b class="arrow"></b></li>
-							<%-- <li id="storageDatabaseRule"><a href="/cat/s/config?op=storageRule&type=SQL">
-								<i class="menu-icon fa fa-caret-right"></i>数据库访问告警</a>
-								<b class="arrow"></b></li>
-							<li id="storageCacheRule"><a href="/cat/s/config?op=storageRule&type=Cache">
-								<i class="menu-icon fa fa-caret-right"></i>缓存访问告警</a>
-								<b class="arrow"></b></li>
-							<li id="storageRPCRule"><a href="/cat/s/config?op=storageRule&type=RPC">
-								<i class="menu-icon fa fa-caret-right"></i>服务访问告警</a>
-								<b class="arrow"></b></li> --%>
 						</ul>
 					</li>
 					<li id="overall_config" class="hsub">
@@ -94,15 +69,6 @@
 						<b class="arrow fa fa-angle-down"></b>
 					</a> <b class="arrow"></b>
 						<ul class="submenu">
-							<li id="alertPolicy"><a href="/cat/s/config?op=alertPolicy">
-								<i class="menu-icon fa fa-caret-right"></i>告警策略</a>
-								<b class="arrow"></b></li>
-							<li id="alertDefaultReceivers"><a href="/cat/s/config?op=alertDefaultReceivers">
-								<i class="menu-icon fa fa-caret-right"></i>默认告警人</a>
-								<b class="arrow"></b></li>
-							<li id="alertSenderConfig"><a href="/cat/s/config?op=alertSenderConfigUpdate">
-								<i class="menu-icon fa fa-caret-right"></i>告警服务端</a>
-								<b class="arrow"></b></li>
 							<li id="serverConfigUpdate"><a href="/cat/s/config?op=serverConfigUpdate">
 								<i class="menu-icon fa fa-caret-right"></i>服务端配置</a>
 								<b class="arrow"></b></li>

@@ -31,14 +31,6 @@ public enum JspFile {
 
 	UTILIZATION_REPORT("/jsp/report/utilization/utilization.jsp"),
 
-	ALERT_HISTORY_REPORT("/jsp/report/exceptionAlert/alertHistory.jsp"),
-
-	ALERT_REPORT_DETAIL("/jsp/report/exceptionAlert/exceptionDetail.jsp"),
-
-	ALERT_REPORT("/jsp/report/exceptionAlert/alert.jsp"),
-
-	ALERT_SUMMARY("/jsp/report/summary/summary.jsp"),
-
 	JAR_REPORT("/jsp/report/jar/jar.jsp"),
 
 	CLIENT_REPORT("/jsp/report/statistics/clientReport.jsp");

@@ -134,9 +134,6 @@ public class ComponentsConfigurator extends AbstractJdbcResourceConfigurator {
 
 		all.addAll(new CatDatabaseConfigurator().defineComponents());
 
-		// for alarm module
-		all.addAll(new HomeAlarmComponentConfigurator().defineComponents());
-
 		// web, please keep it last
 		all.addAll(new WebComponentConfigurator().defineComponents());
 

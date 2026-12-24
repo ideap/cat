@@ -1,7 +1,6 @@
 FROM maven:3.8.4-openjdk-8 as mavenrepo
 
 WORKDIR /app
-COPY cat-alarm cat-alarm
 COPY cat-consumer cat-consumer
 COPY cat-hadoop cat-hadoop
 COPY cat-client cat-client

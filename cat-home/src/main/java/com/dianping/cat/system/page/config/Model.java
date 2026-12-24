@@ -19,7 +19,6 @@
 package com.dianping.cat.system.page.config;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -28,7 +27,6 @@ import java.util.Map;
 import org.unidal.web.mvc.ViewModel;
 import org.unidal.web.mvc.view.annotation.ModelMeta;
 
-import com.dianping.cat.alarm.rule.entity.Rule;
 import com.dianping.cat.core.dal.Project;
 import com.dianping.cat.home.dependency.config.entity.DomainConfig;
 import com.dianping.cat.home.dependency.config.entity.EdgeConfig;
@@ -38,7 +36,6 @@ import com.dianping.cat.home.exception.entity.ExceptionExclude;
 import com.dianping.cat.home.exception.entity.ExceptionLimit;
 import com.dianping.cat.home.group.entity.DomainGroup;
 import com.dianping.cat.system.SystemPage;
-import com.dianping.cat.system.page.config.processor.BaseProcesser.RuleItem;
 
 @ModelMeta("model")
 public class Model extends ViewModel<SystemPage, Action, Context> {
@@ -78,10 +75,6 @@ public class Model extends ViewModel<SystemPage, Action, Context> {
 	private List<String> m_domainList;
 
 	private List<String> m_exceptionList;
-
-	private List<RuleItem> m_ruleItems;
-
-	private Collection<Rule> m_rules;
 
 	private String m_id;
 
@@ -332,22 +325,6 @@ public class Model extends ViewModel<SystemPage, Action, Context> {
 
 	public String getReportType() {
 		return "";
-	}
-
-	public List<RuleItem> getRuleItems() {
-		return m_ruleItems;
-	}
-
-	public void setRuleItems(List<RuleItem> ruleItems) {
-		m_ruleItems = ruleItems;
-	}
-
-	public Collection<Rule> getRules() {
-		return m_rules;
-	}
-
-	public void setRules(Collection<Rule> rules) {
-		m_rules = rules;
 	}
 
 	public List<String> getTags() {
