@@ -18,7 +18,7 @@ The java cat client supports JDK 1.6+
 
 ### via jar
 
-If you don't use maven to manage dependencies, you can directly copy jar/cat-client-3.0.0.jar to the WEB_INF/lib path of your project.
+If you don't use maven to manage dependencies, build the client from source in this directory and put the generated jar on the classpath.
 
 ## Initialization
 
@@ -200,19 +200,3 @@ For example, if you have called count 3 times in one second (with the same name)
 
 In the case of `duration`, we use `averaged` value instead of `summarized` value.
 
-## Integration
-
-### Log component integration
-
-* [log4j](../../integration/log4j/README.md)
-* [log4j2](../../integration/log4j2/README.md)
-* [logback](../../integration/logback/README.md)
-
-### URL monitoring integration
-
-* [URL monitoring integration with web.xml](../../integration/URL/README.md)
-* [URL monitoring integration with springboot](../../integration/spring-boot/README.md)
-
-### Other integration solutions
-
-Please refer to [integration](../../integration) for further information.

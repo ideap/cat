@@ -27,15 +27,9 @@ public enum SystemPage implements Page {
 
 	CONFIG("config", "config", "Config", "Config", false),
 
-	PLUGIN("plugin", "plugin", "Plugin", "Plugin", true),
-
 	ROUTER("router", "router", "Router", "Router", true),
 
-	WEB("web", "web", "Web", "Web", true),
-
 	PROJECT("project", "project", "Project", "Project", true),
-
-	APP("app", "app", "App", "App", true),
 
 	BUSINESS("business", "business", "Business", "Business", true),
 

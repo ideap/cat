@@ -29,8 +29,6 @@ import org.unidal.web.mvc.annotation.ModulePagesMeta;
 
 						com.dianping.cat.system.page.config.Handler.class,
 
-						com.dianping.cat.system.page.plugin.Handler.class,
-
 						com.dianping.cat.system.page.router.Handler.class,
 
 						com.dianping.cat.system.page.project.Handler.class,

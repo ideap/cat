@@ -16,7 +16,7 @@ Cat Java 客户端支持 JDK 1.6 及以上版本
 
 ### 直接引入jar包
 
-如果没有使用maven管理依赖，可以直接复制 jar/cat-client-3.0.0.jar 到项目 WEB_INF/lib 路径下。
+如果没有使用maven管理依赖，可以在本目录从源码构建客户端，并把生成的 jar 放到 classpath。
 
 ## 初始化
 
@@ -197,19 +197,3 @@ Cat.logMetricForDuration("metric.key", 5);
 
 在 `duration` 的情况下，我们用平均值来取代累加值。
 
-## 集成
-
-### 日志组件集成
-
-- [log4j](./../../integration/log4j/README.md)
-- [log4j2](./../../integration/log4j2/README.md)
-- [logback](./../../integration/logback/README.md)
-
-### URL监控集成
-
-- [URL monitoring integration with web.xml](./../../integration/URL/README.md)
-- [URL monitoring integration with springboot](./../../integration/spring-boot/README.md)
-
-### 更多集成方案
-
-更多集成方案，请参考[框架埋点方案集成](../../integration)。

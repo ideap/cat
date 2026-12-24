@@ -7,16 +7,7 @@
 The following programming languages are supported:
 
 * [Java](./java)
-* [C](./c)
-* [C++](./cpp)
 * [Python](./python)
-* [Go](./go)
-* [Node.js](./node.js)
-
-And the following programming languages are in our plan:
-
-* PHP
-* C# (.net)
 
 ## Word explanations
 

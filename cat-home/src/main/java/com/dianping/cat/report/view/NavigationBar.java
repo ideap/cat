@@ -37,10 +37,6 @@ public class NavigationBar {
 	public Page[] getVisiblePages() {
 		return new Page[] {
 
-								ReportPage.BROWSER,
-
-								ReportPage.APP,
-
 								ReportPage.TRANSACTION,
 
 								ReportPage.EVENT,

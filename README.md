@@ -11,7 +11,7 @@
 ### CAT 简介 
 
 - CAT 是基于 Java 开发的实时应用监控平台，为美团点评提供了全面的实时监控告警服务。
-- CAT 作为服务端项目基础组件，提供了 Java, C/C++, Node.js, Python, Go 等多语言客户端，已经在美团点评的基础架构中间件框架（MVC框架，RPC框架，数据库框架，缓存框架等，消息队列，配置系统等）深度集成，为美团点评各业务线提供系统丰富的性能指标、健康状况、实时告警等。
+- CAT 作为服务端项目基础组件，提供了 Java、Python 客户端，已经在美团点评的基础架构中间件框架（MVC框架，RPC框架，数据库框架，缓存框架等，消息队列，配置系统等）深度集成，为美团点评各业务线提供系统丰富的性能指标、健康状况、实时告警等。
 - CAT 很大的优势是它是一个实时系统，CAT 大部分系统是分钟级统计，但是从数据生成到服务端处理结束是秒级别，秒级定义是48分钟40秒，基本上看到48分钟38秒数据，整体报表的统计粒度是分钟级；第二个优势，监控数据是全量统计，客户端预计算；链路数据是采样计算。
 
 ### Cat 产品价值
@@ -40,14 +40,10 @@ git clone --depth=1 https://github.com/dianping/cat.git
 
     - 注意cat的3.0代码分支更新都发布在master上，包括最新文档也都是这个分支
     - 注意文档请用最新master里面的代码文档作为标准，一些开源网站上面一些老版本的一些配置包括数据库等可能遇到不兼容情况，请以master代码为准，这份文档都是美团点评内部同学为这个版本统一整理汇总。内部同学已经核对，包括也验证过，如果遇到一些看不懂，或者模糊的地方，欢迎提交PR。
-    - 多语言客户端：Java、C/C++、Node.js、Python、Go [传送门](https://github.com/dianping/cat/tree/master/lib)
+    - 多语言客户端：Java、Python [传送门](https://github.com/dianping/cat/tree/master/lib)
         
         * [**Java**](https://github.com/dianping/cat/blob/master/lib/java)
-        * [**C**](https://github.com/dianping/cat/blob/master/lib/c)
-        * [**C++**](https://github.com/dianping/cat/blob/master/lib/cpp)
         * [**Python**](https://github.com/dianping/cat/blob/master/lib/python)
-        * [**Go**](https://github.com/dianping/cat/blob/master/lib/go)
-        * [**Node.js**](https://github.com/dianping/cat/blob/master/lib/node.js)
         
     - 消息采样聚合
     - 序列化协议升级
@@ -73,8 +69,7 @@ git clone --depth=1 https://github.com/dianping/cat.git
 
 #### 其他模块
 
-- integration：cat和一些第三方工具集成的内容（此部分一部分是由社区贡献，一部分官方贡献）
-- lib：CAT 的客户端，包括 Java、C/C++、Python、Node.js、Go
+- lib：CAT 的客户端，包括 Java、Python
 - script：CAT 数据库脚本
 
 ### Quick Start

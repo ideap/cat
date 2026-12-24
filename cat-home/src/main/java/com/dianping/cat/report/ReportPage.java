@@ -53,10 +53,6 @@ public enum ReportPage implements Page {
 
 	MONITOR("monitor", "monitor", "Monitor", "Monitor", true),
 
-	NETWORK("network", "network", "Network", "Network", false),
-
-	APP("app", "app", "App", "App", true),
-
 	ALERT("alert", "alert", "Alert", "Alert", true),
 
 	OVERLOAD("overload", "overload", "Overload", "Overload", true),
@@ -65,17 +61,7 @@ public enum ReportPage implements Page {
 
 	TOP("top", "top", "Top", "Top", true),
 
-	BROWSER("browser", "browser", "Browser", "Browser", true),
-
-	SERVER("server", "server", "Server", "Server", true),
-
-	BUSINESS("business", "business", "Business", "Business", true),
-
-	APPSTATS("appstats", "appstats", "Appstats", "Appstats", true),
-
-	CRASH("crash", "crash", "Crash", "Crash", true),
-
-	APPLOG("applog", "applog", "Applog", "Applog", true);
+	BUSINESS("business", "business", "Business", "Business", true);
 
 	private String m_name;
 

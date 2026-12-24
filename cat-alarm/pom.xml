@@ -94,8 +94,7 @@
               <goal>dal-model</goal>
             </goals>
             <configuration>
-              <manifest>${basedir}/src/main/resources/META-INF/dal/model/server-alarm-rule-manifest.xml,
-                ${basedir}/src/main/resources/META-INF/dal/model/sender-config-manifest.xml,
+              <manifest>${basedir}/src/main/resources/META-INF/dal/model/sender-config-manifest.xml,
                 ${basedir}/src/main/resources/META-INF/dal/model/alert-policy-manifest.xml,
                 ${basedir}/src/main/resources/META-INF/dal/model/monitor-rules-manifest.xml,
                 ${basedir}/src/main/resources/META-INF/dal/model/alert-receiver-manifest.xml,

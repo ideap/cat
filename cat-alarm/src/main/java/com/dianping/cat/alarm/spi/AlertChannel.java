@@ -24,9 +24,7 @@ public enum AlertChannel {
 
 	SMS("sms"),
 
-	WEIXIN("weixin"),
-
-	DX("dx");
+	WEIXIN("weixin");
 
 	private String m_name;
 
