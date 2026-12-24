@@ -55,8 +55,6 @@ public enum JspFile {
 
 	DOMAIN_GROUP_CONFIG_UPDATE("/jsp/system/domainGroup/domainGroupConfigUpdate.jsp"),
 
-	ACTIVITY_CONFIG_UPDATE("/jsp/system/activity/activityConfigUpdate.jsp"),
-
 	SERVER_FILTER_CONFIG_UPDATE("/jsp/system/server/serverFilterUpdate.jsp"),
 
 	SERVER_CONFIG_UPDATE("/jsp/system/server/serverConfigUpdate.jsp"),
