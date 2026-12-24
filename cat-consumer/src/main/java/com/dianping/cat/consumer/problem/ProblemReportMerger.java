@@ -44,23 +44,6 @@ public class ProblemReportMerger extends DefaultMerger {
 		return result;
 	}
 
-	protected Entry findOrCreateEntry(Machine machine, Entry entry) {
-		String type = entry.getType();
-		String status = entry.getStatus();
-
-		for (Entry e : machine.getEntries()) {
-			if (e.getType().equals(type) && e.getStatus().equals(status)) {
-				return e;
-			}
-		}
-
-		Entry result = new Entry();
-
-		result.setStatus(status).setType(type);
-		machine.addEntry(result);
-		return result;
-	}
-
 	@Override
 	protected void mergeDuration(Duration old, Duration duration) {
 		List<String> oldMessages = old.getMessages();
@@ -100,13 +83,6 @@ public class ProblemReportMerger extends DefaultMerger {
 	protected void visitMachineChildren(Machine to, Machine from) {
 		Stack<Object> objs = getObjects();
 
-		for (Entry source : from.getEntries()) {
-			Entry target = findOrCreateEntry(to, source);
-
-			objs.push(target);
-			source.accept(this);
-			objs.pop();
-		}
 		for (Entity source : from.getEntities().values()) {
 			Entity target = findOrCreateEntity(to, source);
 

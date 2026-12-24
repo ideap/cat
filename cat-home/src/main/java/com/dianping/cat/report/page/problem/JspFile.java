@@ -32,8 +32,6 @@ public enum JspFile {
 
 	HISTORY_GRAPH("/jsp/report/problem/problemHistoryGraphs.jsp"),
 
-	MOBILE("/jsp/report/problem/problem_mobile.jsp"),
-
 	THREAD("/jsp/report/problem/problemThread.jsp"),
 
 	GROUP_GRAPHS("/jsp/report/problem/problemHourlyGraphs.jsp"),

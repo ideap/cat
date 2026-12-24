@@ -374,18 +374,6 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 		}
 
 		if (m_config == null) {
-			try {
-				File localServerFile = new File(Cat.getCatHome(), "server.xml");
-
-				m_logger.info("init cat server with cat server xml " + localServerFile);
-				initialize(localServerFile);
-			} catch (Exception e) {
-				m_logger.error(e.getMessage());
-				Cat.logError(e);
-			}
-		}
-
-		if (m_config == null) {
 			m_config = new ServerConfig();
 		}
 

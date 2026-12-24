@@ -19,15 +19,12 @@
 # -*- coding: utf-8 -*-
 
 import functools
-import logging
 import threading
 import time
 
 from .version import PY2
 
 from xml.dom.minidom import Document
-
-log = logging.getLogger(__name__)
 
 
 def synchronized(func):
@@ -55,17 +52,6 @@ def singleton(thread_safe=False):
         else:
             return get_instance
     return wrapper
-
-
-def deprecated(message):
-    def wrapped(func):
-        @functools.wraps(func)
-        def wraps(*args, **kwargs):
-            log.warning("{0} has been deprecated, {1}".format(
-                func.__name__, message))
-            return func(*args, **kwargs)
-        return wraps
-    return wrapped
 
 
 def sleep_2_next_min():

@@ -59,17 +59,8 @@
 						</small>
 					<button class="btn btn-success btn-sm" id="nav_application" >
 						<i class="ace-icon fa fa-signal"></i>Application
-					</button><!-- 
-					<button class="btn btn-grey btn-sm" id="nav_mobile">
-						<i class="menu-icon glyphicon glyphicon-phone"></i>Mobile
-					</button> -->
+					</button>
 					<!-- #section:basics/sidebar.layout.shortcuts -->
-					<!-- <button class="btn btn-warning btn-sm" id="nav_browser">
-						<i class="ace-icon fa fa-users"></i>Browser
-					</button> -->
-					<!-- <button class="btn btn-purple btn-sm" id="nav_server">
-						<i class="ace-icon fa fa-cogs"></i>Servers
-					</button> -->
 					<button class="btn btn-inverse btn-sm" id="nav_config">
 						<i class="ace-icon fa fa-cogs"></i>Configs
 					</button>
@@ -267,15 +258,6 @@
 	$(document).ready(function() {
 		$("#nav_application").click(function(){
 			window.location.href = "/cat/r/t?domain=${model.domain}&ip=${model.ipAddress}&date=${model.date}&reportType=${payload.reportType}&op=${payload.action.name}";
-		});
-		$("#nav_mobile").click(function(){
-			window.location.href = "/cat/r/app?domain=${model.domain}&ip=${model.ipAddress}&date=${model.date}&reportType=${payload.reportType}&op=${payload.action.name}";
-		});
-		$("#nav_browser").click(function(){
-			window.location.href = "/cat/r/browser?domain=${model.domain}&ip=${model.ipAddress}&date=${model.date}&reportType=${payload.reportType}&op=${payload.action.name}";
-		});
-		$("#nav_server").click(function(){
-			window.location.href = "/cat/r/server?domain=${model.domain}&ip=${model.ipAddress}&date=${model.date}&reportType=${payload.reportType}";
 		});
 		$("#nav_document").click(function(){
 			window.location.href = "/cat/r/home?domain=${model.domain}&ip=${model.ipAddress}&date=${model.date}&reportType=${payload.reportType}&op=${payload.action.name}";

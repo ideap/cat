@@ -16,19 +16,8 @@
 <h4 class="text-success">CAT监控大盘</h4>
 <div>
 	<a id="navmetricDashboard" class="btn btn-sm btn-primary" target="_blank" href="/cat/r/top?op=view&domain=${model.domain}">系统报错大盘</a>
-	<%--<a id="navdashboard" class="btn btn-sm btn-primary" target="_blank" href="/cat/r/dependency?op=dashboard&domain=${model.domain}">应用监控大盘</a>--%>
-	<%--<a id="navbussiness" class="btn btn-sm btn-primary" target="_blank" href="/cat/r/metric?op=dashboard&domain=${model.domain}">业务监控大盘</a>--%>
-	<%--<a id="navbussiness" class="btn btn-sm btn-primary" target="_blank" href="/cat/r/network?op=dashboard&domain=${model.domain}">网络监控大盘</a>--%>
-	<%--<a id="navbussiness" class="btn btn-sm btn-primary" target="_blank" href="/cat/r/storage?op=dashboard&domain=${model.domain}">数据库监控大盘</a>--%>
 </div>
 </br>
-<%--<h4 class="text-success">CAT其他环境</h4>--%>
-<%--<div>--%>
-	<%--<a class="btn btn-sm btn-primary" href="http://cat.qa.dianpingoa.com/cat/r/">测试环境</a>--%>
-	<%--<a class="btn btn-sm btn-primary" href="http://ppe.cat.dp/cat/r/">PPE环境</a>--%>
-	<%--<a class="btn btn-sm btn-primary" href="http://cat.dianpingoa.com/cat/r/">生产环境</a>--%>
-<%--</div>--%>
-<%--</br>--%>
 <h4 class="text-danger">更多接入公司，欢迎在<a href="https://github.com/dianping/cat/issues/753" target="_blank">登记！</a></h4>
 <table>
 	<tr>

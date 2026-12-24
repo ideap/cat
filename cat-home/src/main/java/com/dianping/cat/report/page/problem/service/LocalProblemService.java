@@ -26,7 +26,7 @@ import org.unidal.lookup.annotation.Named;
 
 import com.dianping.cat.consumer.problem.ProblemAnalyzer;
 import com.dianping.cat.consumer.problem.ProblemReportMerger;
-import com.dianping.cat.consumer.problem.model.entity.Entry;
+import com.dianping.cat.consumer.problem.model.entity.Entity;
 import com.dianping.cat.consumer.problem.model.entity.JavaThread;
 import com.dianping.cat.consumer.problem.model.entity.Machine;
 import com.dianping.cat.consumer.problem.model.entity.ProblemReport;
@@ -135,17 +135,17 @@ public class LocalProblemService extends LocalModelService<ProblemReport> {
 		}
 
 		@Override
-		public void visitEntry(Entry entry) {
+		public void visitEntity(Entity entity) {
 			if (m_type == null) {
-				super.visitEntry(entry);
+				super.visitEntity(entity);
 			} else {
 				if (m_status == null) {
-					if (entry.getType().equals(m_type)) {
-						super.visitEntry(entry);
+					if (entity.getType().equals(m_type)) {
+						super.visitEntity(entity);
 					}
 				} else {
-					if (entry.getType().equals(m_type) && entry.getStatus().equals(m_status)) {
-						super.visitEntry(entry);
+					if (entity.getType().equals(m_type) && entity.getStatus().equals(m_status)) {
+						super.visitEntity(entity);
 					}
 				}
 			}

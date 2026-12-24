@@ -4,15 +4,14 @@
 			<property name="local-mode" value="false" />
 			<property name="job-machine" value="false" />
 			<property name="send-machine" value="false" />
-			<property name="alert-machine" value="false" />
-			<property name="hdfs-machine" value="true" />
+			<property name="alarm-machine" value="false" />
+			<property name="hdfs-enabled" value="true" />
 			<property name="remote-servers" value="127.0.0.1:2281" />
 			<property name="ldap" value="ldap://ldap.dianpingoa.com/DC=dianpingoa,DC=com" />
 		</properties>
-		<storage local-base-dir="/data/appdatas/cat/bucket/" max-hdfs-storage-time="15" local-report-storage-time="2" local-logivew-storage-time="1" har-mode="true">
+		<storage local-base-dir="/data/appdatas/cat/bucket/" max-hdfs-storage-time="15" local-report-storage-time="2" local-logivew-storage-time="1">
 			<hdfs id="logview" max-size="128M" server-uri="hdfs://10.1.77.86/" base-dir="/user/cat/logview" />
 			<hdfs id="dump" max-size="128M" server-uri="hdfs://10.1.77.86/" base-dir="/user/cat/dump" />
-			<harfs id="dump" max-size="128M" server-uri="har://hdfs-10.1.77.86/" base-dir="/user/cat/dump"/>
 			<properties>
 				<property name="hadoop.security.authentication" value="kerberos" />
 				<property name="dfs.namenode.kerberos.principal" value="hadoop/dev80.hadoop@DIANPING.COM" />
@@ -34,7 +33,7 @@
 			<property name="local-mode" value="true" />
 			<property name="job-machine" value="true" />
 			<property name="send-machine" value="true" />
-			<property name="alert-machine" value="true" />
+			<property name="alarm-machine" value="true" />
 		</properties>
 	</server>
 	<server id="server02">
@@ -42,12 +41,11 @@
 			<property name="local-mode" value="true" />
 			<property name="job-machine" value="true" />
 			<property name="send-machine" value="true" />
-			<property name="alert-machine" value="true" />
+			<property name="alarm-machine" value="true" />
 		</properties>
-		<storage local-base-dir="/data/appdatas/cat/bucket01/" max-hdfs-storage-time="10" local-report-storage-time="1" local-logivew-storage-time="1" har-mode="false">
+		<storage local-base-dir="/data/appdatas/cat/bucket01/" max-hdfs-storage-time="10" local-report-storage-time="1" local-logivew-storage-time="1">
 			<hdfs id="logview" max-size="128M" server-uri="hdfs://10.1.77.85/" base-dir="/user/cat/logview" />
 			<hdfs id="dump" max-size="128M" server-uri="hdfs://10.1.77.85/" base-dir="/user/cat/dump" />
-			<harfs id="dump" max-size="128M" server-uri="har://hdfs-10.1.77.85/" base-dir="/user/cat/dump"/>
 			<properties>
 				<property name="hadoop.security.authentication" value="false" />
 			</properties>

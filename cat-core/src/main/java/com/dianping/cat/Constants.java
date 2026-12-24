@@ -84,19 +84,9 @@ public class Constants {
 
 	public static final String REPORT_JAR = "jar";
 
-	public static final String APP_DATABASE_PRUNER = "appDatabasePruner";
-
-	public static final String WEB_DATABASE_PRUNER = "webDatabasePruner";
-
-	public static final String METRIC_GRAPH_PRUNER = "metricGraphPruner";
-
 	public static final String CURRENT_REPORT = "currentReport";
 
 	public static final String REPORT_SYSTEM = "system";
-
-	public static final String CMDB = "cmdb";
-
-	public static final String APP = "app";
 
 	public static final String CURRENT_STR = "当前值";
 
@@ -105,7 +95,5 @@ public class Constants {
 	public final static String END_POINT = "endPoint";
 
 	public final static String MEASUREMENT = "measurement";
-
-	public static final String CRASH = "crash";
 
 }

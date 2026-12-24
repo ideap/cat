@@ -19,12 +19,6 @@
 package com.dianping.cat.report.page.statistics;
 
 public enum JspFile {
-	HOURLY_REPORT("/jsp/report/bug/bug.jsp"),
-
-	HISTORY_REPORT("/jsp/report/bug/bugHistory.jsp"),
-
-	HTTP_JSON("/jsp/report/bug/bugApi.jsp"),
-
 	SERVICE_REPORT("/jsp/report/service/service.jsp"),
 
 	SERVICE_HISTORY_REPORT("/jsp/report/service/serviceHistory.jsp"),
@@ -46,8 +40,6 @@ public enum JspFile {
 	ALERT_SUMMARY("/jsp/report/summary/summary.jsp"),
 
 	JAR_REPORT("/jsp/report/jar/jar.jsp"),
-
-	SYSTEM_REPORT("/jsp/report/statistics/system.jsp"),
 
 	CLIENT_REPORT("/jsp/report/statistics/clientReport.jsp");
 

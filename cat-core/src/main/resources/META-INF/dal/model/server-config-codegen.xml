@@ -18,18 +18,10 @@
     <attribute name="max-hdfs-storage-time" value-type="int" />
     <attribute name="local-report-storage-time" value-type="int" />
     <attribute name="local-logivew-storage-time" value-type="int" />
-    <attribute name="har-mode" value-type="boolean" />
     <entity-ref name="hdfs" type="list" names="hdfses" />
-    <entity-ref name="harfs" />
     <entity-ref name="property" type="list" names="properties" xml-indent="true" />
   </entity>
   <entity name="hdfs">
-    <attribute name="id" value-type="String" />
-    <attribute name="max-size" value-type="String" />
-    <attribute name="server-uri" value-type="String" />
-    <attribute name="base-dir" value-type="String" />
-  </entity>
-  <entity name="harfs">
     <attribute name="id" value-type="String" />
     <attribute name="max-size" value-type="String" />
     <attribute name="server-uri" value-type="String" />
