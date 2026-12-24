@@ -30,13 +30,10 @@ import com.dianping.cat.service.ModelPeriodTest;
 import com.dianping.cat.service.ModelRequestTest;
 import com.dianping.cat.service.ModelResponseTest;
 import com.dianping.cat.statistic.ServerStatisticManagerTest;
-import com.dianping.cat.storage.message.MessageBlockTest;
 import com.dianping.cat.task.TaskManagerTest;
 
 @RunWith(Suite.class)
 @SuiteClasses({
-
-						MessageBlockTest.class,
 
 /* .task */
 						TaskManagerTest.class,

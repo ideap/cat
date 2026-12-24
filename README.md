@@ -64,6 +64,12 @@ git clone --depth=1 https://github.com/dianping/cat.git
 - cat-hadoop: 数据存储，logview 存储至 Hdfs
 - cat-home: 管理端，报表展示、配置管理等
 
+当前实现只保留最新路径：
+
+- 上报协议：服务端解码 `NT1` 消息树、`NM1` 预聚合指标；`PT1` 文本协议仍保留，因为现行 Python 客户端仍包含文本编码器。
+- Logview：默认写入并读取当前本地存储引擎；打开 `hdfs-enabled` 时走当前 HDFS 存储引擎。旧版本地 bucket、旧 HDFS/HAR bucket 以及先旧后新的双读路径已移除。
+- 报表查询只读取当前二进制报表，不再做旧 Graph/Graph2 到 GraphTrend 的转换。
+
 > 1. 根目录下 cat-client 模块以后不再维护，下个大版本更新计划移除。新版Java客户端参考：lib/java
 > 2. 管理端、服务端、告警服务均使用 cat-home 模块部署即可
 

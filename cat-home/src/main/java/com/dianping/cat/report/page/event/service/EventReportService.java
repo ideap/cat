@@ -18,7 +18,6 @@
  */
 package com.dianping.cat.report.page.event.service;
 
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 
@@ -27,13 +26,9 @@ import org.unidal.dal.jdbc.DalNotFoundException;
 import org.unidal.lookup.annotation.Named;
 
 import com.dianping.cat.Cat;
-import com.dianping.cat.Constants;
 import com.dianping.cat.consumer.event.EventAnalyzer;
 import com.dianping.cat.consumer.event.EventReportMerger;
-import com.dianping.cat.consumer.event.model.entity.EventName;
 import com.dianping.cat.consumer.event.model.entity.EventReport;
-import com.dianping.cat.consumer.event.model.entity.EventType;
-import com.dianping.cat.consumer.event.model.transform.BaseVisitor;
 import com.dianping.cat.consumer.event.model.transform.DefaultNativeParser;
 import com.dianping.cat.core.dal.DailyReport;
 import com.dianping.cat.core.dal.DailyReportContent;
@@ -57,26 +52,7 @@ import com.dianping.cat.report.service.AbstractReportService;
 @Named
 public class EventReportService extends AbstractReportService<EventReport> {
 
-	private SimpleDateFormat m_sdf = new SimpleDateFormat("yyyy-MM-dd");
-
 	private EventReport convert(EventReport report) {
-		Date start = report.getStartTime();
-		Date end = report.getEndTime();
-
-		try {
-			if (start != null && end != null && end.before(m_sdf.parse("2015-01-05"))) {
-				TpsStatistics statistics = new TpsStatistics((end.getTime() - start.getTime()) / 1000.0);
-
-				report.accept(statistics);
-			}
-		} catch (Exception e) {
-			Cat.logError(e);
-		}
-
-		// for old report, can be removed later.
-		AllMachineRemover remover = new AllMachineRemover();
-		report.accept(remover);
-
 		return report;
 	}
 
@@ -226,37 +202,5 @@ public class EventReportService extends AbstractReportService<EventReport> {
 			Cat.logError(e);
 		}
 		return convert(eventReport);
-	}
-
-	public class TpsStatistics extends BaseVisitor {
-
-		public double m_duration;
-
-		public TpsStatistics(double duration) {
-			m_duration = duration;
-		}
-
-		@Override
-		public void visitName(EventName name) {
-			if (m_duration > 0) {
-				name.setTps(name.getTotalCount() * 1.0 / m_duration);
-			}
-		}
-
-		@Override
-		public void visitType(EventType type) {
-			if (m_duration > 0) {
-				type.setTps(type.getTotalCount() * 1.0 / m_duration);
-				super.visitType(type);
-			}
-		}
-	}
-
-	public class AllMachineRemover extends BaseVisitor {
-
-		@Override
-		public void visitEventReport(EventReport eventReport) {
-			eventReport.removeMachine(Constants.ALL);
-		}
 	}
 }

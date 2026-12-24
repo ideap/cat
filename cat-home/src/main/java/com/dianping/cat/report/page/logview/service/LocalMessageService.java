@@ -31,14 +31,12 @@ import org.unidal.lookup.annotation.Named;
 import com.dianping.cat.Cat;
 import com.dianping.cat.configuration.NetworkInterfaceManager;
 import com.dianping.cat.consumer.dump.DumpAnalyzer;
-import com.dianping.cat.consumer.dump.LocalMessageBucketManager;
 import com.dianping.cat.message.CodecHandler;
 import com.dianping.cat.message.Message;
 import com.dianping.cat.message.Transaction;
 import com.dianping.cat.message.codec.HtmlMessageCodec;
 import com.dianping.cat.message.codec.WaterfallMessageCodec;
 import com.dianping.cat.message.spi.MessageTree;
-import com.dianping.cat.message.storage.MessageBucketManager;
 import com.dianping.cat.message.tree.MessageId;
 import com.dianping.cat.mvc.ApiPayload;
 import com.dianping.cat.report.service.LocalModelService;
@@ -57,9 +55,6 @@ public class LocalMessageService extends LocalModelService<String> implements Mo
 	@Inject("local")
 	private BucketManager m_bucketManager;
 
-	@Inject(type = MessageBucketManager.class, value = LocalMessageBucketManager.ID)
-	private MessageBucketManager m_messageBucketManager;
-
 	private WaterfallMessageCodec m_waterfall = new WaterfallMessageCodec();
 
 	private HtmlMessageCodec m_html = new HtmlMessageCodec();
@@ -70,16 +65,6 @@ public class LocalMessageService extends LocalModelService<String> implements Mo
 
 	@Override
 	public String buildReport(ModelRequest request, ModelPeriod period, String domain, ApiPayload payload)
-	      throws Exception {
-		String result = buildOldReport(request, period, domain, payload);
-
-		if (result == null) {
-			result = buildNewReport(request, period, domain, payload);
-		}
-		return result;
-	}
-
-	private String buildNewReport(ModelRequest request, ModelPeriod period, String domain, ApiPayload payload)
 	      throws Exception {
 		String messageId = payload.getMessageId();
 		boolean waterfall = payload.isWaterfall();
@@ -135,31 +120,6 @@ public class LocalMessageService extends LocalModelService<String> implements Mo
 		readBytes.markReaderIndex();
 		readBytes.readInt();
 		return readBytes;
-	}
-
-	public String buildOldReport(ModelRequest request, ModelPeriod period, String domain, ApiPayload payload)
-	      throws Exception {
-		String messageId = payload.getMessageId();
-		boolean waterfall = payload.isWaterfall();
-		MessageTree tree = m_messageBucketManager.loadMessage(messageId);
-
-		if (tree != null) {
-			ByteBuf buf = ByteBufAllocator.DEFAULT.buffer(8192);
-
-			if (tree.getMessage() instanceof Transaction && waterfall) {
-				m_waterfall.encode(tree, buf);
-			} else {
-				m_html.encode(tree, buf);
-			}
-
-			try {
-				buf.readInt(); // get rid of length
-				return buf.toString(Charset.forName("utf-8"));
-			} catch (Exception e) {
-				// ignore it
-			}
-		}
-		return null;
 	}
 
 	@Override

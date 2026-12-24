@@ -39,7 +39,6 @@ import com.dianping.cat.config.server.ServerConfigManager;
 import com.dianping.cat.config.server.ServerFilterConfigManager;
 import com.dianping.cat.config.transaction.TpValueStatisticConfigManager;
 import com.dianping.cat.message.DefaultPathBuilder;
-import com.dianping.cat.message.storage.LocalMessageBucket;
 import com.dianping.cat.report.DefaultReportBucketManager;
 import com.dianping.cat.report.DomainValidator;
 import com.dianping.cat.report.LocalReportBucket;
@@ -109,7 +108,6 @@ public class ComponentsConfigurator extends AbstractJdbcResourceConfigurator {
 
 		all.add(A(DefaultReportBucketManager.class));
 		all.add(A(LocalReportBucket.class));
-		all.add(A(LocalMessageBucket.class));
 
 		return all;
 	}
