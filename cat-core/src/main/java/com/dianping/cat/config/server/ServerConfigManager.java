@@ -48,7 +48,6 @@ import com.dianping.cat.Constants;
 import com.dianping.cat.config.content.ContentFetcher;
 import com.dianping.cat.configuration.NetworkInterfaceManager;
 import com.dianping.cat.configuration.server.entity.Domain;
-import com.dianping.cat.configuration.server.entity.HarfsConfig;
 import com.dianping.cat.configuration.server.entity.HdfsConfig;
 import com.dianping.cat.configuration.server.entity.LongConfig;
 import com.dianping.cat.configuration.server.entity.Property;
@@ -148,47 +147,6 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 
 	public boolean getEnableOfRealtimeAnalyzer(String name) {
 		return Boolean.parseBoolean(getProperty(name + "-analyzer-enable", "true"));
-	}
-
-	public String getHarfsBaseDir(String id) {
-		if (m_server != null) {
-			HarfsConfig harfsConfig = m_server.getStorage().findHarfs(id);
-
-			if (harfsConfig != null) {
-				String baseDir = harfsConfig.getBaseDir();
-
-				if (baseDir != null && baseDir.trim().length() > 0) {
-					return baseDir;
-				}
-			}
-		}
-		return null;
-	}
-
-	public long getHarfsFileMaxSize(String id) {
-		if (m_server != null) {
-			HarfsConfig hdfsConfig = m_server.getStorage().findHarfs(id);
-
-			return toLong(hdfsConfig == null ? null : hdfsConfig.getMaxSize(), DEFAULT_HDFS_FILE_MAX_SIZE);
-		} else {
-			return DEFAULT_HDFS_FILE_MAX_SIZE;
-		}
-	}
-
-	public String getHarfsServerUri(String id) {
-		if (m_server != null) {
-			HarfsConfig hdfsConfig = m_server.getStorage().findHarfs(id);
-
-			if (hdfsConfig != null) {
-				String serverUri = hdfsConfig.getServerUri();
-
-				if (serverUri != null && serverUri.trim().length() > 0) {
-					return serverUri;
-				}
-			}
-		}
-
-		return null;
 	}
 
 	public String getHdfsBaseDir(String id) {
@@ -482,20 +440,8 @@ public class ServerConfigManager implements LogEnabled, Initializable {
 		}
 	}
 
-	public boolean isUseNewStorage() {
-		return Boolean.parseBoolean(getProperty("use-new-storage", "true"));
-	}
-
 	public boolean isAlertMachine() {
 		return Boolean.parseBoolean(getProperty(ALARM_MACHINE, "false"));
-	}
-
-	public boolean isHarMode() {
-		if (m_server != null) {
-			return m_server.getStorage().isHarMode();
-		} else {
-			return false;
-		}
 	}
 
 	public boolean isHdfsOn() {

@@ -30,8 +30,6 @@ import com.dianping.cat.consumer.cross.CrossAnalyzer;
 import com.dianping.cat.consumer.matrix.MatrixAnalyzer;
 import com.dianping.cat.consumer.state.StateAnalyzer;
 import com.dianping.cat.consumer.top.TopAnalyzer;
-import com.dianping.cat.hadoop.hdfs.HdfsMessageBucketManager;
-import com.dianping.cat.message.storage.MessageBucketManager;
 import com.dianping.cat.report.page.cross.service.CompositeCrossService;
 import com.dianping.cat.report.page.cross.service.CrossReportService;
 import com.dianping.cat.report.page.cross.service.HistoricalCrossService;
@@ -148,7 +146,6 @@ public class ReportComponentConfigurator extends AbstractResourceConfigurator {
 		// message service
 		all.add(A(LocalMessageService.class));
 		all.add(C(ModelService.class, "logview-historical", HistoricalMessageService.class) //
-								.req(MessageBucketManager.class, HdfsMessageBucketManager.ID) //
 								.req(HdfsBucketManager.class).req(ServerConfigManager.class));
 		all.add(C(ModelService.class, "logview", CompositeLogViewService.class) //
 								.req(ServerConfigManager.class, RemoteServersManager.class) //

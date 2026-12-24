@@ -171,12 +171,6 @@
 			</requirements>
 		</component>
 		<component>
-			<role>com.dianping.cat.message.storage.MessageBucket</role>
-			<role-hint>local</role-hint>
-			<implementation>com.dianping.cat.message.storage.LocalMessageBucket</implementation>
-			<instantiation-strategy>per-lookup</instantiation-strategy>
-		</component>
-		<component>
 			<role>com.dianping.cat.report.server.RemoteServersManager</role>
 			<implementation>com.dianping.cat.report.server.RemoteServersManager</implementation>
 		</component>

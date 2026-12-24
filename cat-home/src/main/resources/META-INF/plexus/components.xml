@@ -2285,10 +2285,6 @@
 					<role-hint>local</role-hint>
 				</requirement>
 				<requirement>
-					<role>com.dianping.cat.message.storage.MessageBucketManager</role>
-					<role-hint>local</role-hint>
-				</requirement>
-				<requirement>
 					<role>com.dianping.cat.config.server.ServerConfigManager</role>
 				</requirement>
 				<requirement>
@@ -2301,10 +2297,6 @@
 			<role-hint>logview-historical</role-hint>
 			<implementation>com.dianping.cat.report.page.logview.service.HistoricalMessageService</implementation>
 			<requirements>
-				<requirement>
-					<role>com.dianping.cat.message.storage.MessageBucketManager</role>
-					<role-hint>hdfs</role-hint>
-				</requirement>
 				<requirement>
 					<role>org.unidal.cat.message.storage.hdfs.HdfsBucketManager</role>
 				</requirement>

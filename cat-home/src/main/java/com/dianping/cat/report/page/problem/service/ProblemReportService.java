@@ -27,7 +27,6 @@ import org.unidal.lookup.annotation.Named;
 
 import com.dianping.cat.Cat;
 import com.dianping.cat.consumer.problem.ProblemAnalyzer;
-import com.dianping.cat.consumer.problem.ProblemReportConvertor;
 import com.dianping.cat.consumer.problem.ProblemReportMerger;
 import com.dianping.cat.consumer.problem.model.entity.ProblemReport;
 import com.dianping.cat.consumer.problem.model.transform.DefaultNativeParser;
@@ -83,11 +82,9 @@ public class ProblemReportService extends AbstractReportService<ProblemReport> {
 			}
 		}
 		ProblemReport problemReport = merger.getProblemReport();
-		ProblemReportConvertor convertor = new ProblemReportConvertor();
 
 		problemReport.setStartTime(start);
 		problemReport.setEndTime(end);
-		problemReport.accept(convertor);
 		return problemReport;
 	}
 
@@ -165,9 +162,6 @@ public class ProblemReportService extends AbstractReportService<ProblemReport> {
 
 		problemReport.setStartTime(start);
 		problemReport.setEndTime(new Date(end.getTime() - 1));
-
-		ProblemReportConvertor convertor = new ProblemReportConvertor();
-		problemReport.accept(convertor);
 		return problemReport;
 	}
 
@@ -185,9 +179,6 @@ public class ProblemReportService extends AbstractReportService<ProblemReport> {
 		} catch (Exception e) {
 			Cat.logError(e);
 		}
-		ProblemReportConvertor convertor = new ProblemReportConvertor();
-
-		problemReport.accept(convertor);
 		return problemReport;
 	}
 
@@ -205,9 +196,6 @@ public class ProblemReportService extends AbstractReportService<ProblemReport> {
 		} catch (Exception e) {
 			Cat.logError(e);
 		}
-		ProblemReportConvertor convertor = new ProblemReportConvertor();
-
-		problemReport.accept(convertor);
 		return problemReport;
 	}
 

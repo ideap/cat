@@ -26,13 +26,11 @@ import org.unidal.cat.message.storage.hdfs.HdfsBucketManager;
 import org.unidal.lookup.annotation.Inject;
 
 import com.dianping.cat.Cat;
-import com.dianping.cat.hadoop.hdfs.HdfsMessageBucketManager;
 import com.dianping.cat.message.Event;
 import com.dianping.cat.message.Transaction;
 import com.dianping.cat.message.codec.HtmlMessageCodec;
 import com.dianping.cat.message.codec.WaterfallMessageCodec;
 import com.dianping.cat.message.spi.MessageTree;
-import com.dianping.cat.message.storage.MessageBucketManager;
 import com.dianping.cat.message.tree.MessageId;
 import com.dianping.cat.report.service.BaseHistoricalModelService;
 import com.dianping.cat.report.service.ModelRequest;
@@ -41,9 +39,6 @@ public class HistoricalMessageService extends BaseHistoricalModelService<String>
 
 	@Inject
 	private HdfsBucketManager m_bucketManager;
-
-	@Inject(type = MessageBucketManager.class, value = HdfsMessageBucketManager.ID)
-	private MessageBucketManager m_hdfsBucketManager;
 
 	private WaterfallMessageCodec m_waterfall = new WaterfallMessageCodec();
 
@@ -55,27 +50,6 @@ public class HistoricalMessageService extends BaseHistoricalModelService<String>
 
 	@Override
 	protected String buildModel(ModelRequest request) throws Exception {
-		String result = buildNewMessageModel(request);
-
-		if (result == null) {
-			result = buildOldMessageModel(request);
-		}
-		return result;
-	}
-
-	protected String buildOldMessageModel(ModelRequest request) throws Exception {
-		String messageId = request.getProperty("messageId");
-		Cat.logEvent("LoadMessage", "messageTree", Event.SUCCESS, messageId);
-		MessageTree tree = m_hdfsBucketManager.loadMessage(messageId);
-
-		if (tree != null) {
-			return toString(request, tree);
-		} else {
-			return null;
-		}
-	}
-
-	protected String buildNewMessageModel(ModelRequest request) throws Exception {
 		String messageId = request.getProperty("messageId");
 		Cat.logEvent("LoadMessage", "messageTree", Event.SUCCESS, messageId);
 		MessageId id = MessageId.parse(messageId);
