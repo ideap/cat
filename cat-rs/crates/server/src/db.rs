@@ -186,6 +186,24 @@ mod tests {
         drop_database(db).await;
     }
 
+    /// Java 版可能已经把 `domain` 改成 `utf8mb4_bin`。`ALTER` 会改掉列注释，所以建表语句不变就说明没有再改表。
+    #[tokio::test]
+    async fn already_upgraded_table_is_left_alone() {
+        let Some(db) = empty_database().await else { return };
+        let upgraded = SCHEMA.replace("应用名，区分大小写", "应用名");
+        for statement in upgraded.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+            sqlx::query(AssertSqlSafe(statement)).execute(&db.pool).await.unwrap();
+        }
+        db.save_reports("Shop", HOUR, &rows("java")).await.unwrap();
+        let definition = || async { sqlx::query_as::<_, (String, String)>("SHOW CREATE TABLE hourly_report").fetch_one(&db.pool).await.unwrap().1 };
+        let before = definition().await;
+        assert!(before.contains("COMMENT '应用名'"));
+        db.ensure_schema().await.unwrap();
+        assert_eq!(definition().await, before);
+        assert_eq!(db.load_report("transaction", "Shop", HOUR).await.unwrap().as_deref(), Some("java"));
+        drop_database(db).await;
+    }
+
     #[tokio::test]
     async fn saving_again_replaces_the_row() {
         let Some(db) = database().await else { return };
