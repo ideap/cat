@@ -21,6 +21,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 const MAGIC: &[u8; 4] = b"LVB2";
 const ENTRY: usize = 24;
+const SCAN_BYTES: usize = ENTRY * 16 * 1024;
 const BLOCK_BYTES: usize = 256 * 1024;
 const FLUSH_AFTER: Duration = Duration::from_millis(500);
 const IDLE_CLOSE: Duration = Duration::from_secs(600);
@@ -206,7 +207,7 @@ fn clean(dir: &Path, files: &mut HashMap<i64, HourFile>, oldest: i64) {
 pub fn find(dir: &Path, message_id: &str) -> io::Result<Option<Vec<u8>>> {
     let Some(id) = MessageId::parse(message_id) else { return Ok(None) };
     let dir = dir.join(id.hour.to_string());
-    let index = match std::fs::read(dir.join("index.bin")) {
+    let mut index = match File::open(dir.join("index.bin")) {
         Ok(v) => v,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
@@ -214,25 +215,36 @@ pub fn find(dir: &Path, message_id: &str) -> io::Result<Option<Vec<u8>>> {
     let mut data = File::open(dir.join("data.blk"))?;
     let key = fnv1a64(message_id.as_bytes()).to_le_bytes();
     let u32_at = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().expect("4 bytes")) as usize;
-    for e in index.as_chunks::<ENTRY>().0.iter().rev().filter(|e| e[..8] == key) {
-        data.seek(SeekFrom::Start(u64::from_le_bytes(e[8..16].try_into().expect("8 bytes"))))?;
-        let mut head = [0u8; 16];
-        data.read_exact(&mut head)?;
-        let (compressed_len, raw_len) = (u32_at(&head, 4), u32_at(&head, 8));
-        if &head[..4] != MAGIC || raw_len > MAX_RAW || compressed_len > MAX_RAW {
-            return Err(io::Error::other("bad logview block header"));
-        }
-        let mut compressed = vec![0; compressed_len];
-        data.read_exact(&mut compressed)?;
-        if crc32fast::hash(&compressed) as usize != u32_at(&head, 12) {
-            return Err(io::Error::other("logview block crc mismatch"));
-        }
-        let raw = zstd::bulk::decompress(&compressed, raw_len)?;
-        let (at, len) = (u32_at(e, 16), u32_at(e, 20));
-        if let Some(frame) = raw.get(at..at + len)
-            && frame.windows(message_id.len()).any(|w| w == message_id.as_bytes())
-        {
-            return Ok(Some(frame.to_vec()));
+    // 繁忙的小时索引有几百 MB，从尾部逐段读，内存占用固定。
+    let mut buffer = vec![0; SCAN_BYTES];
+    let len = index.metadata()?.len();
+    let mut end = len - len % ENTRY as u64;
+    while end > 0 {
+        let start = end.saturating_sub(SCAN_BYTES as u64);
+        let part = &mut buffer[..(end - start) as usize];
+        index.seek(SeekFrom::Start(start))?;
+        index.read_exact(part)?;
+        end = start;
+        for e in part.as_chunks::<ENTRY>().0.iter().rev().filter(|e| e[..8] == key) {
+            data.seek(SeekFrom::Start(u64::from_le_bytes(e[8..16].try_into().expect("8 bytes"))))?;
+            let mut head = [0u8; 16];
+            data.read_exact(&mut head)?;
+            let (compressed_len, raw_len) = (u32_at(&head, 4), u32_at(&head, 8));
+            if &head[..4] != MAGIC || raw_len > MAX_RAW || compressed_len > MAX_RAW {
+                return Err(io::Error::other("bad logview block header"));
+            }
+            let mut compressed = vec![0; compressed_len];
+            data.read_exact(&mut compressed)?;
+            if crc32fast::hash(&compressed) as usize != u32_at(&head, 12) {
+                return Err(io::Error::other("logview block crc mismatch"));
+            }
+            let raw = zstd::bulk::decompress(&compressed, raw_len)?;
+            let (at, len) = (u32_at(e, 16), u32_at(e, 20));
+            if let Some(frame) = raw.get(at..at + len)
+                && frame.windows(message_id.len()).any(|w| w == message_id.as_bytes())
+            {
+                return Ok(Some(frame.to_vec()));
+            }
         }
     }
     Ok(None)
@@ -379,6 +391,26 @@ mod tests {
         file.flush().unwrap();
         assert_eq!(find(dir.path(), "d-1-499490-1").unwrap(), None);
         assert_eq!(find(dir.path(), "d-1-499490-2").unwrap().unwrap(), frame("d-1-499490-2", 1));
+    }
+
+    #[test]
+    fn finds_entries_across_scan_boundaries() {
+        for padding in [SCAN_BYTES / ENTRY - 2, SCAN_BYTES / ENTRY - 1, SCAN_BYTES / ENTRY, 2 * SCAN_BYTES / ENTRY] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut file = HourFile::open(&dir.path().join("499490")).unwrap();
+            let budget = Arc::new(Semaphore::new(3));
+            let push = |file: &mut HourFile, id: &str, pad: usize| file.push(fnv1a64(id.as_bytes()), &frame(id, pad), budget.clone().try_acquire_owned().unwrap());
+            push(&mut file, "d-1-499490-1", 1);
+            push(&mut file, "d-1-499490-2", 1);
+            file.flush().unwrap();
+            file.index.write_all(&vec![0; padding * ENTRY]).unwrap();
+            push(&mut file, "d-1-499490-2", 2);
+            file.flush().unwrap();
+            file.index.write_all(b"torn").unwrap();
+            assert_eq!(find(dir.path(), "d-1-499490-1").unwrap().unwrap(), frame("d-1-499490-1", 1), "{padding}");
+            assert_eq!(find(dir.path(), "d-1-499490-2").unwrap().unwrap(), frame("d-1-499490-2", 2), "{padding}");
+            assert_eq!(find(dir.path(), "d-1-499490-3").unwrap(), None, "{padding}");
+        }
     }
 
     #[test]
