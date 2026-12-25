@@ -122,8 +122,9 @@ fn parse_advertise_ip(text: &str) -> Result<Ipv4Addr, String> {
     text.trim().parse().map_err(|_| "必须是点分 IPv4 地址".into())
 }
 
+/// 下限不是 0：C 客户端把 `1 / 采样率` 转成整数再取模，1e-20 这样的值同样会除零崩溃。
 fn parse_sample(text: &str) -> Result<f64, String> {
-    text.parse().ok().filter(|v| *v > 0.0 && *v <= 1.0).ok_or_else(|| "采样率必须大于 0，0 会让 Python 客户端崩溃；最大为 1".into())
+    text.parse().ok().filter(|v| (0.000001..=1.0).contains(v)).ok_or_else(|| "采样率必须在 0.000001 到 1 之间，0 或过小的值会让 Python 客户端崩溃".into())
 }
 
 fn parse_logview_keep_hours(text: &str) -> Result<i64, String> {
@@ -208,6 +209,7 @@ mod tests {
             ("CAT_LOGVIEW_KEEP_HOURS", "721"),
             ("CAT_LOGVIEW_BUFFER_MB", "0"),
             ("CAT_SAMPLE", "0"),
+            ("CAT_SAMPLE", "1e-20"),
             ("CAT_LONG_TRANSACTION_MS", "0"),
             ("CAT_FLUSH_INTERVAL_MS", "0"),
             ("CAT_REPORT_KEEP_DAYS", "-1"),
@@ -229,11 +231,12 @@ mod tests {
 
     #[test]
     fn sample_must_be_in_range() {
-        for bad in [json!(0), json!(-1), json!(1.1), json!("abc"), json!("NaN"), json!(""), json!(null), json!(true)] {
-            assert!(merge(json!({ "sample": bad })).unwrap_err().contains("采样率必须大于 0"), "{bad}");
+        for bad in [json!(0), json!(1e-20), json!("1e-20"), json!(0.0000009), json!(-1), json!(1.1), json!("abc"), json!("NaN"), json!(""), json!(null), json!(true)] {
+            assert!(merge(json!({ "sample": bad })).unwrap_err().contains("采样率必须在 0.000001 到 1 之间"), "{bad}");
         }
         assert_eq!(merge(json!({"sample": "0.5"})).unwrap().sample, 0.5);
         assert_eq!(merge(json!({"sample": 1})).unwrap().sample, 1.0);
+        assert_eq!(merge(json!({"sample": 0.000001})).unwrap().sample, 0.000001);
     }
 
     #[test]
