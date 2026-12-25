@@ -44,4 +44,4 @@ py-text|cursor|172.30.0.2|cat|5483|cat|py-text-ac1e0002.5483-499490-10004||
 Transaction 1798164166190 Trans/Atomic st=error us=500000 data=""
 == pt1-utc-after
 py-text-utc|cursor|172.30.0.2|cat|5488|cat|py-text-utc-ac1e0002.5488-499490-20008||
-Event 1798164171780 After/ok st=0 us=0 data=""
+Event 1798135371780 After/ok st=0 us=0 data=""

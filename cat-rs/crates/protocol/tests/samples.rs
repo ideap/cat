@@ -20,7 +20,7 @@ fn frame(name: &str) -> Vec<u8> {
 }
 
 fn decode_payload(payload: &[u8]) -> Result<MessageTree<'_>, DecodeError> {
-    decode(payload, RECEIVED_MS, Shanghai)
+    decode(payload, Shanghai)
 }
 
 fn render(tree: &MessageTree) -> String {
@@ -142,8 +142,26 @@ fn pt1_data_ends_only_before_a_record() {
 
 #[test]
 fn pt1_uses_one_zone_for_the_whole_tree() {
-    let payload = pt1("t2026-12-25 02:01:46.00\tT\tn\t\nT2026-12-25 02:02:46.00\tT\tn\t0\t60000000us\t\t\n");
+    let payload = pt1("t2026-12-25 10:01:46.00\tT\tn\t\nT2026-12-25 10:02:46.00\tT\tn\t0\t60000000us\t\t\n");
     assert_eq!(decode_payload(&payload).unwrap().messages[0].timestamp_ms, RECEIVED_MS - 60_000);
+}
+
+/// 固定接收时刻，不依赖跑测试时的钟点。上海 17:42 时，旧规则会把 10:02 当成 UTC。
+#[test]
+fn pt1_naive_time_uses_the_configured_zone_after_shanghai_afternoon() {
+    let received = 1_798_191_720_000; // 2026-12-25 17:42 Asia/Shanghai
+    let payload = pt1("E2026-12-25 10:02:46.18\tt\tn\t0\t\t\n");
+    let shanghai = decode(&payload, Shanghai).unwrap().messages[0].timestamp_ms;
+    let as_utc = decode(&payload, chrono_tz::UTC).unwrap().messages[0].timestamp_ms;
+    assert_eq!(shanghai, 1_798_164_166_180);
+    assert_eq!(as_utc, 1_798_192_966_180);
+    assert!((as_utc - received).abs() < (shanghai - received).abs());
+    assert!(as_utc - received > 10 * 60 * 1000);
+
+    // NT1 时间是 epoch 毫秒，换 PT1 时区参数也不变。
+    let nt1 = &frame("java-sql-root")[4..];
+    assert_eq!(decode(nt1, Shanghai).unwrap().messages[0].timestamp_ms, 1_798_164_158_398);
+    assert_eq!(decode(nt1, chrono_tz::UTC).unwrap().messages[0].timestamp_ms, 1_798_164_158_398);
 }
 
 #[test]
@@ -164,7 +182,7 @@ fn pt1_rejects_malformed_frames() {
 fn pt1_extreme_dates_never_panic() {
     for date in ["+262142-12-31 23:59:59.999", "-262143-01-01 00:00:00.0", "0000-01-01 00:00:00.0", "2026-12-25 23:59:60.9"] {
         for zone in [Shanghai, chrono_tz::America::New_York] {
-            let _ = decode(&pt1(&format!("E{date}\tt\tn\t0\t\t\n")), RECEIVED_MS, zone);
+            let _ = decode(&pt1(&format!("E{date}\tt\tn\t0\t\t\n")), zone);
         }
     }
 }

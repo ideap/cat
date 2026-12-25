@@ -165,7 +165,7 @@ mod tests {
         let mut buf = BytesMut::from(&out[..]);
         let frame = frame::split(&mut buf).unwrap().unwrap();
         assert!(buf.is_empty());
-        let tree = decode(&frame[4..], 0, chrono_tz::UTC).unwrap();
+        let tree = decode(&frame[4..], chrono_tz::UTC).unwrap();
         assert_eq!(tree.domain, "load-03");
         let id = MessageId::parse(&tree.message_id).unwrap();
         assert_eq!((id.domain, id.hour, id.index), ("load-03", 499_490, 12_345));

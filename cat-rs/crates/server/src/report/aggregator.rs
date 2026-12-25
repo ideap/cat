@@ -253,7 +253,7 @@ mod tests {
     fn state_of(samples: &[&str]) -> HourState {
         let mut state = HourState::default();
         for name in samples {
-            state.apply(&decode(&frame(name), 1_798_164_166_000, chrono_tz::Asia::Shanghai).unwrap(), 1000);
+            state.apply(&decode(&frame(name), chrono_tz::Asia::Shanghai).unwrap(), 1000);
         }
         state
     }
