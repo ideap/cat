@@ -1,0 +1,47 @@
+== java-sql-root
+java-demo|cursor|172.30.0.2|main|1|main|java-demo-ac1e0002-499490-2||
+Transaction 1798164158398 SQL/root.q0 st=ERR us=12 data=""
+== java-event-batch
+java-demo|cursor|172.30.0.2|cat|30|cat-local-data-aggregator|java-demo-ac1e0002-499490-13||
+Transaction 1798164158776 System/EventAggregator st=0 us=143 data=""
+  Event 1798164158776 Biz/standalone st=0 us=0 data="@57;3"
+== java-tx-batch
+java-s01|cursor|172.30.0.2|cat|30|cat-local-data-aggregator|java-s01-ac1e0002-499490-100||
+Transaction 1798164195297 System/TransactionAggregator st=0 us=516 data=""
+  Transaction 1798164195297 URL//x0 st=0 us=442 data="@200;0;0;1,200;"
+  Transaction 1798164195298 URL//x1 st=0 us=7 data="@200;0;0;1,200;"
+  Transaction 1798164195298 URL//x2 st=0 us=4 data="@200;0;0;1,200;"
+  Transaction 1798164195298 URL//x3 st=0 us=4 data="@200;0;0;1,200;"
+  Transaction 1798164195298 URL//x4 st=0 us=3 data="@100;0;0;1,100;"
+== java-trace
+java-demo|cursor|172.30.0.2|main|1|main|java-demo-ac1e0002-499490-10||
+Trace 1798164158408 TraceT/n1 st=0 us=0 data="tracedata"
+== py-t1
+py-bin|cursor|172.30.0.2|cat|5479|cat|py-bin-ac1e0002.5479-499490-2||
+Transaction 1798164160594 Trans/T1 st=0 us=12000 data="ctx&foo=bar"
+  Event 1798164160594 Event/E1 st=0 us=0 data=""
+  Event 1798164160594 Event/E2 st=failed us=0 data="中文 debug=1"
+== py-metric
+py-bin|cursor|172.30.0.2|cat|5480|cat|py-bin-ac1e0002.5479-499490-8||
+Transaction 1798164161094 System/MetricAggregator st=0 us=0 data=""
+  Metric 1798164161094 /m.count st=C us=0 data="10"
+  Metric 1798164161094 /m.dur st=S,C us=0 data="1,152"
+== py-tx-batch
+py-sample01|cursor|172.30.0.2|cat|5587|cat|py-sample01-ac1e0002.5586-499490-31005||
+Transaction 1798164191705 System/TransactionAggregator st=0 us=0 data=""
+  Transaction 1798164191705 System/Reboot st=0 us=0 data="@1;0;0;1,1"
+  Transaction 1798164191705 S/t st=0 us=0 data="@900;10;3;1,900"
+== pt1-t1
+py-text|cursor|172.30.0.2|cat|5483|cat|py-text-ac1e0002.5483-499490-10003||
+Transaction 1798164166180 Trans/T1 st=0 us=12000 data="ctx&foo=bar"
+  Event 1798164166180 Event/E1 st=0 us=0 data=""
+  Event 1798164166180 Event/E2 st=failed us=0 data="中文 debug=1"
+== pt1-tab
+py-text|cursor|172.30.0.2|cat|5483|cat|py-text-ac1e0002.5483-499490-10006||
+Event 1798164166190 Tabbed/tab st=0 us=0 data="a\tb\nc"
+== pt1-atomic
+py-text|cursor|172.30.0.2|cat|5483|cat|py-text-ac1e0002.5483-499490-10004||
+Transaction 1798164166190 Trans/Atomic st=error us=500000 data=""
+== pt1-utc-after
+py-text-utc|cursor|172.30.0.2|cat|5488|cat|py-text-utc-ac1e0002.5488-499490-20008||
+Event 1798164171780 After/ok st=0 us=0 data=""
