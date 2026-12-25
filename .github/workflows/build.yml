@@ -24,3 +24,24 @@ jobs:
         working-directory: cat-ui
       - name: Build server
         run: mvn -pl cat-server -am package
+
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: cat_test, MYSQL_USER: cat, MYSQL_PASSWORD: cat }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ucat -pcat" --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      CAT_TEST_DATABASE_URL: mysql://cat:cat@127.0.0.1:3306/cat_test
+    defaults: { run: { working-directory: cat-rs } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal -c clippy -c rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: cat-rs }
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked

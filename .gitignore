@@ -10,6 +10,7 @@
 /lib/java/target/*
 cat-ui/node_modules
 cat-ui/dist
+/cat-rs/web/
 .idea
 .vscode
 
