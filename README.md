@@ -1,6 +1,6 @@
 # CAT
 
-CAT 是实时应用监控平台。本仓库当前实现是单机版：Java 21 + Spring Boot 服务端，Vue + TypeScript 控制台，并保留 `lib/java` 与 `lib/python` 客户端。
+CAT 是实时应用监控平台。本仓库当前实现是单机版：Java 21 + Spring Boot 服务端，Vue + TypeScript 控制台，并保留 `lib/java` 客户端。已部署的 Python 服务仍可按现有协议上报。
 
 ## 这一版做什么
 
@@ -49,13 +49,13 @@ java -jar cat-server/target/cat-server-5.0.0-SNAPSHOT.jar
 </config>
 ```
 
-Java 客户端见 [lib/java](lib/java)，Python 客户端见 [lib/python](lib/python)。
+Java 客户端见 [lib/java](lib/java)。
 
 ## 模块
 
 - `cat-server`：收包、小时报表、本地 Logview、路由 HTTP、查询 API
 - `cat-ui`：Vue + TypeScript 控制台
-- `lib/java`、`lib/python`：现有客户端
+- `lib/java`：现有客户端
 - `script/CatApplication.sql`：MySQL 表结构
 
 ## License
