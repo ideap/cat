@@ -74,8 +74,6 @@ client Asia/Shanghai py-nt1 1 demo
 check py-nt1
 client Asia/Shanghai py-pt1 0 demo
 check py-pt1
-client UTC py-pt1-utc 0 demo
-check py-pt1-utc
 sample 0.1
 client Asia/Shanghai py-sample 1 sample
 check py-sample
@@ -92,5 +90,5 @@ kill -TERM "$server"
 wait "$server" || { echo "停机退出码 $?" >&2; exit 1; }
 server=
 saved=$(mysql "${mysql_args[@]}" "$database" -e "SELECT COUNT(DISTINCT domain) FROM hourly_report WHERE domain LIKE 'e2e-%' AND name = 'transaction'")
-[[ $saved == 5 ]] || { echo "停机后数据库里有 $saved 个应用，应为 5" >&2; exit 1; }
+[[ $saved == 4 ]] || { echo "停机后数据库里有 $saved 个应用，应为 4" >&2; exit 1; }
 echo "E2E OK"

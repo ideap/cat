@@ -203,8 +203,10 @@ async fn reports_and_logviews_match_the_samples() {
     let router = router(server.app.clone()).unwrap();
 
     let overview = data(&router, &format!("/api/overview?{PERIOD}")).await;
-    let domains = ["java-demo", "java-s01", "py-bin", "py-sample01", "py-text", "py-text-utc"];
+    let domains = ["java-demo", "java-s01", "py-bin", "py-sample01", "py-text"];
     assert_eq!(overview, json!({"period": "2026-12-25T10:00", "domains": domains, "received": 11, "lost": 0, "logviewDropped": 0}));
+    let utc_hour = data(&router, "/api/overview?period=2026-12-25T02:00").await;
+    assert_eq!(utc_hour["domains"], json!(["py-text-utc"]));
 
     let transactions = data(&router, &format!("/api/reports/transaction?domain=java-demo&{PERIOD}")).await;
     assert_eq!((&transactions["domain"], &transactions["period"], &transactions["ips"]), (&json!("java-demo"), &json!("2026-12-25T10:00"), &json!(["172.30.0.2"])));
@@ -240,11 +242,11 @@ async fn reports_and_logviews_match_the_samples() {
     let hour = hour_of(now_ms());
     assert!([hour, hour - 1].iter().any(|h| period_text(*h, chrono_tz::Asia::Shanghai) == now), "{now}");
 
-    // PT1 样本没有时区，查询时按 messageId 的小时推断，时间要和收到时一致。
+    // PT1 样本没有时区，按服务时区解释后，Logview 时间应与该解释一致。
     for (id, name, kind, micros, timestamp) in [
         ("py-bin-ac1e0002.5479-499490-2", "T1", "transaction", 12_000, 1_798_164_160_594_i64),
         ("py-text-ac1e0002.5483-499490-10003", "T1", "transaction", 12_000, 1_798_164_166_180),
-        ("py-text-utc-ac1e0002.5488-499490-20008", "ok", "event", 0, 1_798_164_171_780),
+        ("py-text-utc-ac1e0002.5488-499490-20008", "ok", "event", 0, 1_798_135_371_780),
     ] {
         let uri = format!("/api/logview?messageId={id}");
         while call_json(&router, "GET", &uri, None).await.1["code"] != 0 {

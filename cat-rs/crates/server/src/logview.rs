@@ -417,7 +417,7 @@ mod tests {
     fn renders_the_python_sample() {
         let hex = include_str!("../../protocol/tests/fixtures/py-t1.hex").trim();
         let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
-        let tree = decode(&bytes[4..], 1_798_164_166_000, chrono_tz::Asia::Shanghai).unwrap();
+        let tree = decode(&bytes[4..], chrono_tz::Asia::Shanghai).unwrap();
         let event = |name: &str, status: &str, data: &str| json!({"kind": "event", "timestamp": 1_798_164_160_594_i64, "type": "Event", "name": name, "status": status, "data": data, "durationMicros": 0, "children": []});
         let expected = json!({
             "kind": "transaction", "timestamp": 1_798_164_160_594_i64, "type": "Trans", "name": "T1", "status": "0", "data": "ctx&foo=bar", "durationMicros": 12000,

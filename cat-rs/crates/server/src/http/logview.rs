@@ -1,10 +1,9 @@
 use std::path::Path;
 
-use anyhow::Context;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use cat_protocol::{MessageId, decode};
+use cat_protocol::decode;
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -12,7 +11,6 @@ use serde_json::value::RawValue;
 use super::response::{ApiError, ApiResult, success};
 use crate::app::AppState;
 use crate::logview::{find, render};
-use crate::time::HOUR_MS;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,9 +48,7 @@ pub async fn query(State(app): State<AppState>, query: Result<Query<LogviewQuery
 
 fn load(dir: &Path, message_id: &str, tz: Tz) -> anyhow::Result<Option<Logview>> {
     let Some(frame) = find(dir, message_id)? else { return Ok(None) };
-    // PT1 不带时区，要用接收时刻推断。这里没有记录接收时刻，取该小时的中点。
-    let received = MessageId::parse(message_id).context("bad messageId")?.hour * HOUR_MS + HOUR_MS / 2;
-    let tree = decode(&frame[4..], received, tz)?;
+    let tree = decode(&frame[4..], tz)?;
     Ok(Some(Logview {
         message: RawValue::from_string(render(&tree.messages))?,
         message_id: tree.message_id.into_owned(),
