@@ -5,7 +5,6 @@
 我们目前支持以下编程语言：
 
 * [Java](./java/README.zh-CN.md)
-* [Python](./python/README.zh-CN.md)
 
 ## 名词解释
 
