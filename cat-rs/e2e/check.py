@@ -85,7 +85,7 @@ def check_common(domain):
     assert not missing, f"Logview 找不到: {missing}"
 
 
-def check_python(domain):
+def check_wire(domain):
     check_common(domain)
     expect(totals("transaction", domain), {("Trans", "T1"): (1, 0), ("Trans", "Atomic"): (1, 1)})
     events = totals("event", domain)
@@ -96,7 +96,7 @@ def check_python(domain):
 
 
 def check_text(domain):
-    check_python(domain)
+    check_wire(domain)
     assert logview_data("event", domain, ("Tabbed", "tab")) == "a\tb\nc"
 
 
@@ -117,7 +117,7 @@ def check_java(domain):
     assert logview_data("event", domain, ("URL.Server", "10.0.0.9")) == "中文=订单&k=v\tTAB\nNL"
 
 
-CHECKS = {"py-nt1": check_python, "py-pt1": check_text, "py-sample": check_sample, "java": check_java}
+CHECKS = {"nt1": check_wire, "pt1": check_text, "sample": check_sample, "java": check_java}
 while True:
     try:
         CHECKS[SCENARIO](f"e2e-{SCENARIO}")
