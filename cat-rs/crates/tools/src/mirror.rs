@@ -186,6 +186,8 @@ fn copy_frames(pending: &mut BytesMut, mirror: &Mirror, secondary: &mpsc::Unboun
             Ok(None) => return true,
             Err(len) => {
                 eprintln!("帧长度 {len} 不合法，停止复制这条连接");
+                // 把非法的长度也发给副后端，让它和主后端一样计一次丢失并断开。
+                mirror.to_secondary.offer(&pending.split_to(4).freeze(), |q| secondary.send(q).is_ok());
                 return false;
             }
         }
@@ -305,6 +307,24 @@ mod tests {
         mirror.stop.send(()).unwrap();
         mirror.task.await.unwrap().unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), sent);
+    }
+
+    #[tokio::test]
+    async fn invalid_length_reaches_the_secondary_but_not_the_file() {
+        let (primary, secondary) = (TcpListener::bind("127.0.0.1:0").await.unwrap(), TcpListener::bind("127.0.0.1:0").await.unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("frames");
+        let mirror = start(&primary, secondary.local_addr().unwrap().to_string(), Some(file.clone())).await;
+        let mut client = TcpStream::connect(mirror.address).await.unwrap();
+        let sent = [frame(b"one"), b"HEAD / HTTP/1.0\r\n\r\n".to_vec()].concat();
+        client.write_all(&sent).await.unwrap();
+        let (mut p, _) = primary.accept().await.unwrap();
+        assert_eq!(read_n(&mut p, sent.len()).await, sent);
+        let (mut s, _) = secondary.accept().await.unwrap();
+        assert_eq!(read_n(&mut s, 11).await, [frame(b"one"), b"HEAD".to_vec()].concat());
+        mirror.stop.send(()).unwrap();
+        mirror.task.await.unwrap().unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), frame(b"one"));
     }
 
     #[tokio::test]
