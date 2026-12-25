@@ -89,8 +89,8 @@ onMounted(load)
           <div class="tree-name" :style="{ paddingLeft: `${row.depth * 16}px` }">
             <span class="kind" :class="row.kind">{{ row.kind }}</span>{{ row.type }}:{{ row.name }}
           </div>
-          <div class="tree-status" :class="{ bad: row.status && row.status !== '0' }">{{ row.status || '-' }}</div>
-          <div>{{ row.duration || '-' }}</div>
+          <div class="tree-status" :class="{ bad: row.status && row.status !== '0' }" :title="row.status || '-'">{{ row.status || '-' }}</div>
+          <div class="tree-duration">{{ row.duration || '-' }}</div>
           <div class="tree-data">{{ row.data }}</div>
         </div>
       </div>
