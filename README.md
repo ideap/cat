@@ -2,7 +2,7 @@
 
 CAT 是实时应用监控平台。**这个分支（`rust`）是 Rust 版后端，Java 版在 [`master`](https://github.com/ideap/cat/tree/master) 分支。** Rust 版还没有切换上线，目前线上用的仍是 `master` 的 Java 版。
 
-本分支包含 Rust 服务端 `cat-rs`、Vue + TypeScript 控制台 `cat-ui`，以及 Java、Python 客户端。控制台和两个客户端与 Java 版相同，换后端不用改。
+本分支包含 Rust 服务端 `cat-rs`、Vue + TypeScript 控制台 `cat-ui`，以及 Java 客户端。控制台和 Java 客户端与 Java 版相同，换后端不用改。已部署的 Python 服务仍按原协议上报。
 
 ## 这一版做什么
 
@@ -90,7 +90,7 @@ CAT_ADVERTISE_IP=10.0.0.5 ./target/release/cat-server
 - 平均耗时 `avg` 保留两位小数，Java 版是整数。另外多了 `line95` 和 `line99`。
 - 每个应用每小时最多 100 个类型、每个类型 500 个名称，超出的归入 `OTHERS`。业务指标两版都是最多 1000 项。
 - 早于 `CAT_LATE_HOURS` 或晚于当前时间 10 分钟的消息计入 `lost`，不进报表。
-- 不支持 `NM1`。仓库里的两个客户端都不发送它。
+- 不支持 `NM1`。仓库里的 Java 客户端不发送它。
 - Java 版如果不含 [#12](https://github.com/ideap/cat/pull/12)，还会少算客户端预先合并的次数，也解不出 `PT1`，差异会更大。
 
 ## 开发与测试
@@ -104,7 +104,7 @@ bash e2e/run.sh
 ```
 
 - 没设 `CAT_TEST_DATABASE_URL` 时会跳过数据库测试。账号要能建库，因为每个测试都用自己的临时库。
-- `e2e/run.sh` 用真实的 Java、Python 客户端做端到端测试，还需要 JDK 21、Maven 和 Python 3，并占用 `2280`、`8080` 端口。它会删除并重建 `cat_e2e` 库，用 `CAT_E2E_DATABASE_URL` 可以换地址。
+- `e2e/run.sh` 用真实的 Java 客户端以及 NT1、PT1 协议流量做端到端测试，还需要 JDK 21、Maven 和 Python 3，并占用 `2280`、`8080` 端口。它会删除并重建 `cat_e2e` 库，用 `CAT_E2E_DATABASE_URL` 可以换地址。
 - 改控制台时，先启动服务端，再在 `cat-ui` 里执行 `npm run dev`，接口会转发到 `8080`。
 - `cargo run --release -p cat-tools -- --help` 查看压测、流量镜像、重放和报表对比工具。
 
@@ -114,7 +114,7 @@ bash e2e/run.sh
 - `cat-rs/crates/server`：收包、小时报表、Logview、路由和查询接口
 - `cat-rs/crates/tools`：压测、镜像、重放、对比工具
 - `cat-ui`：Vue + TypeScript 控制台
-- [`lib/java`](lib/java)、[`lib/python`](lib/python)：客户端
+- [`lib/java`](lib/java)：Java 客户端
 - `script/CatApplication.sql`：MySQL 表结构
 - `cat-server`：Java 版后端，只用来对照，之后会从本分支删除
 

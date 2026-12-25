@@ -7,7 +7,6 @@
 The following programming languages are supported:
 
 * [Java](./java)
-* [Python](./python)
 
 ## Word explanations
 
