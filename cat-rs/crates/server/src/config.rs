@@ -90,6 +90,18 @@ impl RuntimeConfig {
         }
         Ok(self)
     }
+
+    /// 逐个字段校验，去掉不合法的并记警告，用于读取数据库里的旧配置。
+    pub fn retain_valid(incoming: &mut Map<String, Value>) {
+        let any = Self { advertise_ip: Ipv4Addr::LOCALHOST, sample: 1.0, logview_keep_hours: 24, long_transaction_ms: 1000 };
+        incoming.retain(|field, value| {
+            let checked = any.merged(&Map::from_iter([(field.clone(), value.clone())]));
+            if let Err(error) = &checked {
+                tracing::warn!("忽略数据库中不合法的运行配置: {error}");
+            }
+            checked.is_ok()
+        });
+    }
 }
 
 fn read<T>(get: impl Fn(&str) -> Option<String>, name: &str, default: &str, parse: impl Fn(&str) -> Result<T, String>) -> anyhow::Result<T> {
