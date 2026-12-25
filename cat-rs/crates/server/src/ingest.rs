@@ -103,7 +103,7 @@ impl Connection {
     fn handle_frame(&mut self, frame: &[u8]) {
         let now = now_ms();
         let counters = &self.app.counters;
-        let tree = match decode(&frame[4..], now, self.app.settings.timezone) {
+        let tree = match decode(&frame[4..], self.app.settings.timezone) {
             Ok(tree) => tree,
             Err(error) => {
                 counters.lost_decode.fetch_add(1, Ordering::Relaxed);
@@ -156,5 +156,17 @@ mod tests {
         assert_eq!((hour_at(oldest - 1), hour_at(newest + 1), hour_at(i64::MAX)), (None, None, None));
         assert_eq!((hour_at(0), hour_at(-1)), (Some(499_490), Some(499_490)));
         assert_eq!(report_hour(&MessageTree::default(), now, 24), Some(499_490));
+    }
+
+    #[test]
+    fn pt1_shanghai_afternoon_stays_inside_the_time_window() {
+        let received = 1_798_191_720_000; // 2026-12-25 17:42 Asia/Shanghai
+        let payload = b"PT1\td\th\ti\tg\t1\tn\tid\tnull\tnull\tnull\nE2026-12-25 10:02:46.18\tt\tn\t0\t\t\n";
+        let tree = cat_protocol::decode(payload, chrono_tz::Asia::Shanghai).unwrap();
+        assert_eq!(tree.messages[0].timestamp_ms, 1_798_164_166_180);
+        assert_eq!(report_hour(&tree, received, 24), Some(499_490));
+        let mut misread = tree.messages[0].clone();
+        misread.timestamp_ms = 1_798_192_966_180; // 若把 10:02 当成 UTC，会落到未来约 20 分钟
+        assert_eq!(report_hour(&MessageTree { messages: vec![misread], ..Default::default() }, received, 24), None);
     }
 }

@@ -117,7 +117,7 @@ def check_java(domain):
     assert logview_data("event", domain, ("URL.Server", "10.0.0.9")) == "中文=订单&k=v\tTAB\nNL"
 
 
-CHECKS = {"py-nt1": check_python, "py-pt1": check_text, "py-pt1-utc": check_text, "py-sample": check_sample, "java": check_java}
+CHECKS = {"py-nt1": check_python, "py-pt1": check_text, "py-sample": check_sample, "java": check_java}
 while True:
     try:
         CHECKS[SCENARIO](f"e2e-{SCENARIO}")

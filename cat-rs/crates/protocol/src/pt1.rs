@@ -55,7 +55,7 @@ fn to_utc(local: i64, zone: chrono_tz::Tz) -> i64 {
     zone.from_local_datetime(&naive).earliest().map_or(local, |t| t.timestamp_millis())
 }
 
-pub(crate) fn decode(body: &[u8], received_ms: i64, zone: chrono_tz::Tz) -> Result<MessageTree<'_>, DecodeError> {
+pub(crate) fn decode(body: &[u8], zone: chrono_tz::Tz) -> Result<MessageTree<'_>, DecodeError> {
     let mut c = body.strip_prefix(b"\t").ok_or(DecodeError::Truncated)?;
     let mut tree = MessageTree {
         domain: text(field(&mut c, b'\t')?),
@@ -71,11 +71,9 @@ pub(crate) fn decode(body: &[u8], received_ms: i64, zone: chrono_tz::Tz) -> Resu
         messages: Vec::with_capacity(8),
     };
     let mut open: Vec<usize> = Vec::new();
-    let mut last_local = None;
     while let Some((&record, rest)) = c.split_first() {
         c = rest;
         let local = local_ms(field(&mut c, b'\t')?)?;
-        last_local = Some(local);
         let (mtype, name) = (text(field(&mut c, b'\t')?), text(field(&mut c, b'\t')?));
         let depth = open.len() as u32;
         let kind = match record {
@@ -127,11 +125,9 @@ pub(crate) fn decode(body: &[u8], received_ms: i64, zone: chrono_tz::Tz) -> Resu
     if !open.is_empty() {
         return Err(DecodeError::Unbalanced);
     }
-    if let Some(last) = last_local {
-        let zone = if (to_utc(last, zone) - received_ms).abs() <= (last - received_ms).abs() { zone } else { chrono_tz::UTC };
-        for m in &mut tree.messages {
-            m.timestamp_ms = to_utc(m.timestamp_ms, zone);
-        }
+    // PT1 时间没有时区，一律按服务配置的时区解释。
+    for m in &mut tree.messages {
+        m.timestamp_ms = to_utc(m.timestamp_ms, zone);
     }
     Ok(tree)
 }

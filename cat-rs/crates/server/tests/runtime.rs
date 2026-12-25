@@ -37,7 +37,8 @@ async fn byte_by_byte_delivery_gives_the_same_result() {
         server.wait_for((11, 0, 0)).await;
     }
     let domains = whole.app.reports.domains(SAMPLE_HOUR).await;
-    assert_eq!(domains, ["java-demo", "java-s01", "py-bin", "py-sample01", "py-text", "py-text-utc"]);
+    assert_eq!(domains, ["java-demo", "java-s01", "py-bin", "py-sample01", "py-text"]);
+    assert_eq!(whole.app.reports.domains(SAMPLE_HOUR - 8).await, ["py-text-utc"]);
     assert_eq!(split.app.reports.domains(SAMPLE_HOUR).await, domains);
     for domain in &domains {
         for kind in ReportKind::ALL {

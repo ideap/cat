@@ -59,10 +59,10 @@ pub enum DecodeError {
     Text(String),
 }
 
-pub fn decode<'a>(payload: &'a [u8], received_ms: i64, pt1_zone: chrono_tz::Tz) -> Result<MessageTree<'a>, DecodeError> {
+pub fn decode<'a>(payload: &'a [u8], pt1_zone: chrono_tz::Tz) -> Result<MessageTree<'a>, DecodeError> {
     match payload.get(..3) {
         Some(b"NT1") => nt1::decode(&payload[3..]),
-        Some(b"PT1") => pt1::decode(&payload[3..], received_ms, pt1_zone),
+        Some(b"PT1") => pt1::decode(&payload[3..], pt1_zone),
         Some(other) => Err(DecodeError::Codec(String::from_utf8_lossy(other).into_owned())),
         None => Err(DecodeError::Truncated),
     }
