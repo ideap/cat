@@ -204,7 +204,7 @@ td pre {
 }
 .tree-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.6fr) 88px 72px minmax(80px, 1fr);
+  grid-template-columns: minmax(180px, 1.6fr) minmax(88px, max-content) 72px minmax(80px, 1fr);
   gap: 8px;
   align-items: start;
   padding: 6px 10px;
@@ -226,7 +226,9 @@ td pre {
 .kind.event { color: #0e7490; }
 .kind.heartbeat { color: #7c3aed; }
 .kind.metric { color: #b54708; }
+.tree-status { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-status.bad { color: var(--danger); font-weight: 650; }
+.tree-duration { white-space: nowrap; }
 .tree-data { color: var(--muted); word-break: break-all; }
 
 .form-grid {
@@ -253,8 +255,11 @@ td pre {
   .main { padding: 16px; }
   .stats { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
-  .tree-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; }
-  .tree-data { grid-column: 1 / -1; }
+  .tree-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .tree-name { flex: 1 1 8em; min-width: 0; }
+  .tree-status { flex: 0 1 auto; max-width: 100%; }
+  .tree-duration { flex: 0 0 auto; }
+  .tree-data { flex: 1 0 100%; }
   .page-head { align-items: flex-start; flex-direction: column; }
   table.report { min-width: 720px; }
 }
