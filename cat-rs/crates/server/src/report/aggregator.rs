@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
 };
 
 use cat_protocol::{Kind, Message, MessageTree, normalize_url, parse_batch};
@@ -16,10 +16,29 @@ pub struct HourState {
     pub events: Named,
     pub problems: BTreeMap<(String, String, String), (u64, Vec<String>)>,
     pub heartbeats: BTreeMap<String, HeartbeatItem>,
+    /// 键是名称和标签。
+    pub metrics: BTreeMap<(String, String), MetricStat>,
 }
 
 fn clip(s: &str) -> &str {
     s.char_indices().nth(256).map_or(s, |(i, _)| &s[..i])
+}
+
+/// 返回 `(kind, 次数, 总和, 标签)`。标签里可能有逗号，所以最多拆成三段。格式不对时返回 `None`。
+fn parse_metric<'m>(m: &'m Message<'_>) -> Option<(&'static str, u64, f64, &'m str)> {
+    let mut parts = m.data.splitn(3, ',');
+    let first = parts.next()?;
+    let count = || first.trim().parse::<u64>().ok();
+    let sum = |text: &str| text.trim().parse::<i64>().ok().map(|v| v as f64);
+    match m.status.as_ref() {
+        "C" => Some(("count", count()?, 0.0, "")),
+        "S,C" => Some(("duration", count()?, sum(parts.next()?)?, "")),
+        "T" => Some(("duration", 1, sum(first)?, "")),
+        "L" => Some(("latest", count()?, 0.0, "")),
+        "TC" => Some(("count", count()?, 0.0, parts.nth(1)?)),
+        "TD" => Some(("duration", count()?, sum(parts.next()?)?, parts.next()?)),
+        _ => None,
+    }
 }
 
 fn named<'m>(map: &'m mut Named, kind: &str, name: &str) -> &'m mut NamedStat {
@@ -90,7 +109,12 @@ impl HourState {
                         },
                     );
                 }
-                Kind::Metric | Kind::Trace => {}
+                Kind::Metric => {
+                    if let Some((kind, count, sum, tags)) = parse_metric(m) {
+                        self.metric(name, tags, kind, count, sum, true);
+                    }
+                }
+                Kind::Trace => {}
             }
         }
     }
@@ -111,6 +135,21 @@ impl HourState {
             && !ids.iter().any(|x| x == id)
         {
             ids.push(id.to_owned());
+        }
+    }
+
+    /// `newer` 为 `false` 表示来自数据库，这时不覆盖内存里的最新值。
+    fn metric(&mut self, name: &str, tags: &str, kind: &str, count: u64, sum: f64, newer: bool) {
+        let mut key = (name.to_owned(), tags.to_owned());
+        if !self.metrics.contains_key(&key) && self.metrics.len() >= MAX_METRICS {
+            key = (OTHERS.into(), String::new());
+        }
+        match self.metrics.entry(key) {
+            Entry::Vacant(entry) => {
+                entry.insert(MetricStat { kind: kind.into(), count, sum });
+            }
+            Entry::Occupied(entry) if newer || kind != "latest" => entry.into_mut().add(kind, count, sum),
+            Entry::Occupied(_) => {}
         }
     }
 
@@ -148,6 +187,7 @@ impl HourState {
                 wrap(self, domain, period, items)
             }
             ReportKind::Heartbeat => wrap(self, domain, period, self.heartbeats.values().cloned().collect()),
+            ReportKind::Business => wrap(self, domain, period, self.metrics.iter().map(|((name, tags), stat)| stat.to_item(name, tags)).collect()),
         }
     }
 
@@ -182,6 +222,13 @@ impl HourState {
                     if self.heartbeats.get(&i.ip).is_none_or(|h| h.timestamp < i.timestamp) {
                         self.heartbeats.insert(i.ip.clone(), i);
                     }
+                }
+                content.ips
+            }
+            ReportKind::Business => {
+                let content: ReportContent<MetricItem> = serde_json::from_str(json)?;
+                for i in &content.items {
+                    self.metric(&i.name, &i.tags, &i.kind, i.count, i.sum, false);
                 }
                 content.ips
             }
@@ -385,6 +432,8 @@ mod tests {
         }
         assert_eq!(restored.transactions, state.transactions);
         assert_eq!(restored.events, state.events);
+        assert_eq!(restored.metrics, state.metrics);
+        assert!(!restored.metrics.is_empty());
     }
 
     #[test]
@@ -418,6 +467,109 @@ mod tests {
         assert!(state.ips.contains("10.0.0.9"));
         assert!(state.absorb(ReportKind::Transaction, "{broken").is_err());
         assert_eq!(state.transactions["URL"]["/x"].count, 3);
+    }
+
+    fn metrics_of(state: &HourState) -> Vec<(&str, &str, &str, u64, f64)> {
+        state.metrics.iter().map(|((name, tags), stat)| (name.as_str(), tags.as_str(), stat.kind.as_str(), stat.count, stat.sum)).collect()
+    }
+
+    fn add_metrics(state: &mut HourState, metrics: &[(&str, &str, &str)]) {
+        for (name, status, data) in metrics {
+            state.apply(&tree(vec![message(Kind::Metric, 0, "", name, status, data, 0)]), 1000);
+        }
+    }
+
+    #[test]
+    fn python_sample_reports_business_metrics() {
+        let state = state_of(&["py-metric"]);
+        assert_eq!(metrics_of(&state), [("m.count", "", "count", 10, 0.0), ("m.dur", "", "duration", 1, 152.0)]);
+        assert_eq!(items(&state, ReportKind::Business)[1], json!({"name": "m.dur", "tags": "", "kind": "duration", "count": 1, "sum": 152.0, "avg": 152.0}));
+    }
+
+    #[test]
+    fn every_metric_format_is_accumulated() {
+        let mut state = HourState::default();
+        add_metrics(
+            &mut state,
+            &[
+                ("count", "C", "3"),
+                ("count", "C", "4"),
+                ("dur", "S,C", "2,30"),
+                ("dur", "T", "20"),
+                ("queue", "L", "8"),
+                ("queue", "L", "5"),
+                ("tag", "TC", "2,2,city=台北,x&ch=app"),
+                ("tag", "TC", "1,1,city=台中"),
+                ("tag", "TD", "2,7,city=台中"),
+            ],
+        );
+        let expected = [
+            ("count", "", "count", 7, 0.0),
+            ("dur", "", "duration", 3, 50.0),
+            ("queue", "", "latest", 5, 0.0),
+            ("tag", "city=台中", "duration", 3, 7.0),
+            ("tag", "city=台北,x&ch=app", "count", 2, 0.0),
+        ];
+        assert_eq!(metrics_of(&state), expected);
+        assert_eq!(items(&state, ReportKind::Business)[1]["avg"], 50.0 / 3.0);
+    }
+
+    #[test]
+    fn duration_wins_over_count_in_either_order() {
+        for metrics in [[("m", "C", "2"), ("m", "S,C", "1,9")], [("m", "S,C", "1,9"), ("m", "C", "2")]] {
+            let mut state = HourState::default();
+            add_metrics(&mut state, &metrics);
+            assert_eq!(metrics_of(&state), [("m", "", "duration", 3, 9.0)]);
+            let mut stored = HourState::default();
+            add_metrics(&mut stored, &metrics[..1]);
+            let mut restarted = HourState::default();
+            add_metrics(&mut restarted, &metrics[1..]);
+            restarted.absorb(ReportKind::Business, &stored.content(ReportKind::Business, "app", "p", true).to_string()).unwrap();
+            assert_eq!(restarted.metrics, state.metrics);
+        }
+    }
+
+    #[test]
+    fn malformed_metrics_are_ignored() {
+        let mut state = HourState::default();
+        let bad = [
+            ("C", ""),
+            ("C", "x"),
+            ("C", "-1"),
+            ("S,C", "1"),
+            ("S,C", "1,NaN"),
+            ("T", "inf"),
+            ("L", "x"),
+            ("TC", "1,1"),
+            ("TD", "1,x,a=b"),
+            ("TD", "1,1"),
+            ("0", "1"),
+            ("", "1"),
+        ];
+        add_metrics(&mut state, &bad.map(|(status, data)| ("m", status, data)));
+        assert!(state.metrics.is_empty(), "{:?}", state.metrics);
+    }
+
+    #[test]
+    fn metrics_are_capped() {
+        let mut state = HourState::default();
+        for i in 0..1100 {
+            add_metrics(&mut state, &[(&format!("m{i}"), "TC", "2,2,a=b")]);
+        }
+        assert_eq!(state.metrics.len(), MAX_METRICS + 1);
+        assert_eq!(state.metrics[&(OTHERS.to_owned(), String::new())].count, 200);
+    }
+
+    #[test]
+    fn stored_latest_value_does_not_replace_a_newer_one() {
+        let row = r#"{"items":[{"name":"queue","tags":"","kind":"latest","count":8,"sum":0.0,"avg":0.0},{"name":"m","tags":"a=b","kind":"count","count":4,"sum":0.0,"avg":0.0}]}"#;
+        let mut state = HourState::default();
+        state.absorb(ReportKind::Business, row).unwrap();
+        assert_eq!(metrics_of(&state), [("m", "a=b", "count", 4, 0.0), ("queue", "", "latest", 8, 0.0)]);
+        let mut state = HourState::default();
+        add_metrics(&mut state, &[("queue", "L", "3"), ("m", "TC", "1,1,a=b")]);
+        state.absorb(ReportKind::Business, row).unwrap();
+        assert_eq!(metrics_of(&state), [("m", "a=b", "count", 5, 0.0), ("queue", "", "latest", 3, 0.0)]);
     }
 
     #[test]

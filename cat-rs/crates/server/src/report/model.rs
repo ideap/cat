@@ -8,6 +8,7 @@ pub const MAX_TYPES: usize = 100;
 pub const MAX_NAMES: usize = 500;
 pub const MAX_PROBLEMS: usize = 1000;
 pub const MAX_IPS: usize = 1000;
+pub const MAX_METRICS: usize = 1000;
 pub const MAX_SAMPLES: usize = 20;
 
 /// `hourly_report.content` 的外层结构，也是接口 `data` 的结构。Java 写的旧行缺少的字段取默认值。
@@ -62,6 +63,44 @@ pub struct HeartbeatItem {
     pub name: String,
     pub timestamp: i64,
     pub data: String,
+}
+
+/// `kind` 是 `count`、`duration` 或 `latest`。`latest` 的最新值放在 `count` 里。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MetricItem {
+    pub name: String,
+    pub tags: String,
+    pub kind: String,
+    pub count: u64,
+    pub sum: f64,
+    pub avg: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MetricStat {
+    pub kind: String,
+    pub count: u64,
+    pub sum: f64,
+}
+
+impl MetricStat {
+    pub fn add(&mut self, kind: &str, count: u64, sum: f64) {
+        if kind == "latest" {
+            self.count = count;
+            return;
+        }
+        // 总和为 0 的耗时指标，客户端会按计数上报。
+        if kind == "duration" && self.kind != kind {
+            kind.clone_into(&mut self.kind);
+        }
+        self.count += count;
+        self.sum += sum;
+    }
+    pub fn to_item(&self, name: &str, tags: &str) -> MetricItem {
+        let avg = if self.count == 0 { 0.0 } else { self.sum / self.count as f64 };
+        MetricItem { name: name.into(), tags: tags.into(), kind: self.kind.clone(), count: self.count, sum: self.sum, avg }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -160,16 +199,18 @@ pub enum ReportKind {
     Event,
     Problem,
     Heartbeat,
+    Business,
 }
 
 impl ReportKind {
-    pub const ALL: [Self; 4] = [Self::Transaction, Self::Event, Self::Problem, Self::Heartbeat];
+    pub const ALL: [Self; 5] = [Self::Transaction, Self::Event, Self::Problem, Self::Heartbeat, Self::Business];
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Transaction => "transaction",
             Self::Event => "event",
             Self::Problem => "problem",
             Self::Heartbeat => "heartbeat",
+            Self::Business => "business",
         }
     }
     pub fn parse(name: &str) -> Option<Self> {

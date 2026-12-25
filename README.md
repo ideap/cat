@@ -8,7 +8,8 @@ CAT 是实时应用监控平台。**这个分支（`rust`）是 Rust 版后端�
 
 - 客户端经 TCP `2280` 上报，服务端解码 `NT1` 和 `PT1`。`PT1` 是 Python 文本编码器使用的格式。
 - HTTP `8080` 提供控制台、查询接口和客户端路由，兼容 Python 客户端的非标准请求。
-- 按小时聚合 Transaction、Event、Problem、Heartbeat，写入 MySQL。客户端预先合并的数据按实际次数统计。
+- 按小时聚合 Transaction、Event、Problem、Heartbeat 和业务指标，写入 MySQL。客户端预先合并的数据按实际次数统计。
+- 业务指标是客户端 `logMetricForCount`、`logMetricForDuration` 等上报的数据。目前只有接口，控制台没有页面：`GET /api/reports/business?domain=...&period=...`。
 - Logview 压缩后存本地磁盘，可按 `messageId` 回看，默认保留 24 小时。
 - 报表每 30 秒落库一次，只写有变化的小时。重启后先合并数据库里已有的数据，不会覆盖。
 
@@ -87,7 +88,7 @@ CAT_ADVERTISE_IP=10.0.0.5 ./target/release/cat-server
 - URL 事务的名称会归一化：`/order/12345/pay` 记为 `/order/{num}/pay`。
 - 超过 2000 条子消息、被客户端截断成多段的事务只算一次，Java 版每段都算一次。
 - 平均耗时 `avg` 保留两位小数，Java 版是整数。另外多了 `line95` 和 `line99`。
-- 每个应用每小时最多 100 个类型、每个类型 500 个名称，超出的归入 `OTHERS`。
+- 每个应用每小时最多 100 个类型、每个类型 500 个名称，超出的归入 `OTHERS`。业务指标两版都是最多 1000 项。
 - 早于 `CAT_LATE_HOURS` 或晚于当前时间 10 分钟的消息计入 `lost`，不进报表。
 - 不支持 `NM1`。仓库里的两个客户端都不发送它。
 - Java 版如果不含 [#12](https://github.com/ideap/cat/pull/12)，还会少算客户端预先合并的次数，也解不出 `PT1`，差异会更大。

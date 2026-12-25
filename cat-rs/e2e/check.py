@@ -45,6 +45,15 @@ def expect(actual, expected):
     assert not wrong, f"(实际, 期望): {wrong}"
 
 
+def metrics(domain):
+    """(名称, 标签) -> (kind, 次数, 总和)"""
+    result = {}
+    for item in items("business", domain):
+        kind, count, total = result.get((item["name"], item["tags"]), (item["kind"], 0, 0))
+        result[item["name"], item["tags"]] = (kind, count + item["count"], total + item["sum"])
+    return result
+
+
 def nodes(message):
     yield message
     for child in message["children"]:
@@ -83,6 +92,7 @@ def check_python(domain):
     expect(events, {("Event", "E1"): (1, 0), ("Event", "E2"): (1, 1), ("Tabbed", "tab"): (1, 0)})
     assert "ZeroDivisionError" in {name for _, name in events}, events
     assert logview_data("event", domain, ("Event", "E2")) == "中文 debug=1"
+    expect(metrics(domain), {("m.count", ""): ("count", 10, 0), ("m.dur", ""): ("duration", 1, 152)})
 
 
 def check_text(domain):
@@ -103,6 +113,7 @@ def check_java(domain):
     events = totals("event", domain)
     expect(events, {("Biz", "standalone"): (57, 3)})
     assert sum(count for (kind, _), (count, _) in events.items() if kind == "Loop") == 2500, events
+    expect(metrics(domain), {("order.tag", "city=台北&ch=app"): ("count", 2, 0), ("order.time", ""): ("duration", 1, 25)})
     assert logview_data("event", domain, ("URL.Server", "10.0.0.9")) == "中文=订单&k=v\tTAB\nNL"
 
 
