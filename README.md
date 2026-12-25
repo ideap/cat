@@ -6,9 +6,13 @@ CAT 是实时应用监控平台。本仓库当前实现是单机版：Java 21 + 
 
 - 客户端经 TCP `2280` 上报。服务端解码 `NT1`、`NM1`，并保留 Python 文本编码器使用的 `PT1`。
 - Java 客户端通过 `/cat/s/router?op=xml` 拉取路由；Python 客户端通过 `/cat/s/router?op=json` 拉取带 `kvs` 的 JSON 路由。对外 HTTP `8080` 会兼容 Python 客户端发出的非标准请求行和 `Host` 头。缺少本地 `client.xml` 时，Java 客户端还可请求 `/cat/s/launch`。
-- 按小时聚合 Transaction、Event、Problem、Heartbeat，写入 MySQL。
-- Logview 落本地磁盘，可按 `messageId` 回看。
-- 控制台提供上述报表、Logview 和运行配置。
+- 按小时聚合 Transaction、Event、Problem、Heartbeat 和业务指标，写入 MySQL。客户端预先合并的数据（`@次数;失败数;...`）按实际次数统计。
+- Logview 落本地磁盘，可按 `messageId` 回看。目录和文件由 `messageId` 里的小时和应用名决定。
+- 控制台提供上述报表、Logview 和运行配置。业务指标目前只有接口：`GET /api/reports/business?domain=...&period=...`。
+
+报表每 5 秒落库一次，只写有变化的小时。重启后会先合并数据库里已有的数据再写回，正常停机会先收完在途消息再落库。同一个库只能有一个 `cat-server` 写入。启动时会自动把旧库的应用名列改成区分大小写，数据库账号需要 `ALTER` 权限。
+
+采样率必须在 0.000001 到 1 之间，配置里的非法值会被拒绝；采样率为 0 会让 Python 客户端崩溃。
 
 报表 JSON 仍保留在 `hourly_report` 中，后续可以由 Prometheus 等外部系统采集。本仓库不再内置告警。
 

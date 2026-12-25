@@ -63,6 +63,12 @@ public class ReportController {
 		return ResponseUtils.success(reportService.query("heartbeat", domain, hour(period)));
 	}
 
+	@GetMapping("/reports/business")
+	@PreAuthorize("@ss.hasPermission('report:business:query')")
+	public Response<Map<String, Object>> business(@RequestParam("domain") String domain, @RequestParam(value = "period", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime period) {
+		return ResponseUtils.success(reportService.query("business", domain, hour(period)));
+	}
+
 	private LocalDateTime hour(LocalDateTime period) {
 		return period == null ? LocalDateTime.now() : period;
 	}
