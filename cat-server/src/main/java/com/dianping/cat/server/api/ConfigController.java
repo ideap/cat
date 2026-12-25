@@ -30,6 +30,10 @@ public class ConfigController {
 	@PutMapping
 	@PreAuthorize("@ss.hasPermission('config:runtime:update')")
 	public Response<Map<String, Object>> update(@RequestBody Map<String, Object> body) {
-		return ResponseUtils.success(runtimeConfigService.update(body));
+		try {
+			return ResponseUtils.success(runtimeConfigService.update(body));
+		} catch (IllegalArgumentException e) {
+			return ResponseUtils.fail(e.getMessage());
+		}
 	}
 }

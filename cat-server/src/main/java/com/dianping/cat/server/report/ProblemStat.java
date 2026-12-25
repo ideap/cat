@@ -15,8 +15,8 @@ public class ProblemStat {
 	private long count;
 	private List<String> messageIds = new ArrayList<>();
 
-	public synchronized void add(String messageId) {
-		count++;
+	public void add(long size, String messageId) {
+		count += size;
 		if (messageId != null && messageIds.size() < 20 && !messageIds.contains(messageId)) {
 			messageIds.add(messageId);
 		}

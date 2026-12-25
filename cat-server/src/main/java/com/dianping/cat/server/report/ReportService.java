@@ -1,10 +1,12 @@
 package com.dianping.cat.server.report;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -14,6 +16,9 @@ import java.util.Map;
 
 @Service
 public class ReportService {
+	private static final Logger log = LoggerFactory.getLogger(ReportService.class);
+	private static final List<String> REPORTS = List.of("transaction", "event", "problem", "heartbeat", "business");
+	private static final long EVICT_IDLE_MS = 10 * 60_000L;
 	private final ReportAggregator aggregator;
 	private final HourlyReportMapper mapper;
 	private final ObjectMapper objectMapper;
@@ -24,41 +29,46 @@ public class ReportService {
 		this.objectMapper = objectMapper;
 	}
 
-	public void flush() {
+	/**
+	 * 只写有变化的小时。单个应用失败不影响其他应用，留到下一轮重试。
+	 */
+	public synchronized void flush() {
 		for (ReportAggregator.DomainHour hour : aggregator.snapshot()) {
-			save(hour, "transaction", hour.transactionView());
-			save(hour, "event", hour.eventView());
-			save(hour, "problem", hour.problemView());
-			save(hour, "heartbeat", hour.heartbeatView());
+			try {
+				save(hour);
+			} catch (Exception e) {
+				log.error("Flush report failed, domain {}, period {}", hour.domain, hour.period, e);
+				if (isDatabaseDown(e)) {
+					return;
+				}
+			}
 		}
+		aggregator.evict(LocalDateTime.now().truncatedTo(ChronoUnit.HOURS), System.currentTimeMillis() - EVICT_IDLE_MS);
 	}
 
 	public Map<String, Object> query(String name, String domain, LocalDateTime period) {
 		LocalDateTime hour = period.truncatedTo(ChronoUnit.HOURS);
 		ReportAggregator.DomainHour live = aggregator.current(domain, hour);
 		if (live != null) {
-			return switch (name) {
-				case "transaction" -> live.transactionView();
-				case "event" -> live.eventView();
-				case "problem" -> live.problemView();
-				default -> live.heartbeatView();
-			};
+			try {
+				mergeBase(live);
+			} catch (Exception e) {
+				log.warn("Load stored report failed, only live data is returned, domain {}, period {}: {}", domain, hour, e.getMessage());
+			}
+			synchronized (live) {
+				return live.view(name, false);
+			}
 		}
-		HourlyReport stored = mapper.selectOne(new LambdaQueryWrapper<HourlyReport>().eq(HourlyReport::getName, name).eq(HourlyReport::getDomain, domain).eq(HourlyReport::getIp, "").eq(HourlyReport::getPeriod, hour).last("limit 1"));
-		if (stored == null) {
-			Map<String, Object> empty = new LinkedHashMap<>();
-			empty.put("domain", domain);
-			empty.put("period", hour.toString());
-			empty.put("items", List.of());
-			empty.put("ips", List.of());
-			return empty;
+		ReportAggregator.DomainHour stored = new ReportAggregator.DomainHour(domain, hour);
+		HourlyReport report = mapper.selectOne(new LambdaQueryWrapper<HourlyReport>().eq(HourlyReport::getName, name).eq(HourlyReport::getDomain, domain).eq(HourlyReport::getIp, "").eq(HourlyReport::getPeriod, hour).last("limit 1"));
+		if (report != null) {
+			try {
+				stored.absorb(name, objectMapper.readTree(report.getContent()));
+			} catch (Exception e) {
+				throw new IllegalStateException("Invalid report content", e);
+			}
 		}
-		try {
-			return objectMapper.readValue(stored.getContent(), new TypeReference<>() {
-			});
-		} catch (Exception e) {
-			throw new IllegalStateException("Invalid report content", e);
-		}
+		return stored.view(name, false);
 	}
 
 	public List<String> domains(LocalDateTime period) {
@@ -74,24 +84,77 @@ public class ReportService {
 		return domains;
 	}
 
-	private void save(ReportAggregator.DomainHour hour, String name, Map<String, Object> view) {
-		try {
-			String content = objectMapper.writeValueAsString(view);
-			HourlyReport existing = mapper.selectOne(new LambdaQueryWrapper<HourlyReport>().eq(HourlyReport::getName, name).eq(HourlyReport::getDomain, hour.domain).eq(HourlyReport::getIp, "").eq(HourlyReport::getPeriod, hour.period).last("limit 1"));
-			if (existing == null) {
-				HourlyReport report = new HourlyReport();
-				report.setName(name);
-				report.setDomain(hour.domain);
-				report.setIp("");
-				report.setPeriod(hour.period);
-				report.setContent(content);
-				mapper.insert(report);
-			} else {
-				existing.setContent(content);
-				mapper.updateById(existing);
+	private void save(ReportAggregator.DomainHour hour) throws Exception {
+		synchronized (hour) {
+			if (!hour.dirty()) {
+				return;
 			}
-		} catch (Exception e) {
-			throw new IllegalStateException("Flush report failed", e);
 		}
+		mergeBase(hour);
+		Map<String, String> contents = new LinkedHashMap<>();
+		long version;
+		synchronized (hour) {
+			version = hour.version();
+			for (String name : REPORTS) {
+				Map<String, Object> view = hour.view(name, true);
+				if ("transaction".equals(name) || !((List<?>) view.get("items")).isEmpty()) {
+					contents.put(name, objectMapper.writeValueAsString(view));
+				}
+			}
+		}
+		contents.forEach((name, content) -> save(hour, name, content));
+		synchronized (hour) {
+			hour.flushed(version);
+		}
+	}
+
+	private void save(ReportAggregator.DomainHour hour, String name, String content) {
+		HourlyReport existing = mapper.selectOne(new LambdaQueryWrapper<HourlyReport>().eq(HourlyReport::getName, name).eq(HourlyReport::getDomain, hour.domain).eq(HourlyReport::getIp, "").eq(HourlyReport::getPeriod, hour.period).last("limit 1"));
+		if (existing == null) {
+			HourlyReport report = new HourlyReport();
+			report.setName(name);
+			report.setDomain(hour.domain);
+			report.setIp("");
+			report.setPeriod(hour.period);
+			report.setContent(content);
+			mapper.insert(report);
+		} else {
+			existing.setContent(content);
+			mapper.updateById(existing);
+		}
+	}
+
+	/**
+	 * 重启或移出内存后，数据库里可能已有这个小时的数据。必须先合并一次，否则整行覆盖会丢数据。
+	 */
+	private void mergeBase(ReportAggregator.DomainHour hour) {
+		synchronized (hour) {
+			if (hour.baseMerged()) {
+				return;
+			}
+		}
+		List<HourlyReport> reports = mapper.selectList(new LambdaQueryWrapper<HourlyReport>().eq(HourlyReport::getDomain, hour.domain).eq(HourlyReport::getIp, "").eq(HourlyReport::getPeriod, hour.period));
+		synchronized (hour) {
+			if (hour.baseMerged()) {
+				return;
+			}
+			for (HourlyReport report : reports) {
+				try {
+					hour.absorb(report.getName(), objectMapper.readTree(report.getContent()));
+				} catch (Exception e) {
+					log.error("Skip invalid stored report {}, domain {}, period {}", report.getName(), hour.domain, hour.period, e);
+				}
+			}
+			hour.markBaseMerged();
+		}
+	}
+
+	private boolean isDatabaseDown(Throwable e) {
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof SQLTransientConnectionException) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
