@@ -224,6 +224,14 @@ async fn reports_and_logviews_match_the_samples() {
             {"status": "failure", "type": "SQL", "name": "root.q0", "count": 1, "messageIds": ["java-demo-ac1e0002-499490-2"]},
         ])
     );
+    let business = data(&router, &format!("/api/reports/business?domain=py-bin&{PERIOD}")).await;
+    assert_eq!(
+        business,
+        json!({"domain": "py-bin", "period": "2026-12-25T10:00", "ips": ["172.30.0.2"], "items": [
+            {"name": "m.count", "tags": "", "kind": "count", "count": 10, "sum": 0.0, "avg": 0.0},
+            {"name": "m.dur", "tags": "", "kind": "duration", "count": 1, "sum": 152.0, "avg": 152.0},
+        ]})
+    );
     let empty = json!({"domain": "nope", "period": "2026-12-25T10:00", "items": [], "ips": []});
     for kind in ReportKind::ALL {
         assert_eq!(data(&router, &format!("/api/reports/{}?domain=nope&{PERIOD}", kind.as_str())).await, empty);

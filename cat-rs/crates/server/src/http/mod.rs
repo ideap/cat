@@ -53,6 +53,7 @@ pub fn routes() -> Vec<Route> {
         query("/api/reports/event", "report:event:query", report(ReportKind::Event)),
         query("/api/reports/problem", "report:problem:query", report(ReportKind::Problem)),
         query("/api/reports/heartbeat", "report:heartbeat:query", report(ReportKind::Heartbeat)),
+        query("/api/reports/business", "report:business:query", report(ReportKind::Business)),
         query("/api/logview", "logview:message:query", get(logview::query)),
         query("/api/config", "config:runtime:query", get(config::query)),
         Route {
