@@ -3,7 +3,9 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use anyhow::{Context, bail, ensure};
-use cat_server::config::Settings;
+use cat_server::{app, config::Settings};
+use tokio::signal::unix::{SignalKind, signal};
+use tokio_util::sync::CancellationToken;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> anyhow::Result<()> {
@@ -26,7 +28,21 @@ fn start(settings: Settings) -> anyhow::Result<()> {
         defaults = ?settings.defaults,
         "配置已加载"
     );
-    Ok(())
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let result = runtime.block_on(async {
+        let (mut terminate, mut interrupt) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
+        let shutdown = CancellationToken::new();
+        let on_signal = shutdown.clone();
+        tokio::spawn(async move {
+            tokio::select! { _ = terminate.recv() => {}, _ = interrupt.recv() => {} }
+            tracing::info!("收到停机信号");
+            on_signal.cancel();
+        });
+        app::run(settings, shutdown).await
+    });
+    // 直接 drop 会一直等阻塞线程池，磁盘或 DNS 卡住时进程退不出去。
+    runtime.shutdown_background();
+    result
 }
 
 fn init_logging() -> anyhow::Result<()> {

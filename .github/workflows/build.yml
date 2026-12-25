@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - rust
       - 'cursor/**'
   pull_request:
 
