@@ -1,21 +1,24 @@
-use std::net::SocketAddr;
+use std::io;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::AtomicU64;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, mpsc};
 use std::time::Duration;
 
 use anyhow::Context;
+use axum::Router;
+use socket2::{Domain, Protocol, Socket, Type};
 use tokio::net::TcpListener;
-use tokio::sync::{OnceCell, oneshot};
+use tokio::sync::{Mutex, OnceCell, oneshot};
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use crate::config::{RuntimeConfig, Settings};
 use crate::db::Database;
-use crate::ingest;
-use crate::logview::{LogviewQueue, run_writer};
+use crate::logview::{Command, LogviewQueue, run_writer};
 use crate::report::service::{FlushStats, ReportService};
 use crate::time::{hour_of, now_ms};
+use crate::{http, ingest};
 
 const DATABASE_WAIT: Duration = Duration::from_secs(5);
 const LOGVIEW_STOP: Duration = Duration::from_secs(2);
@@ -37,11 +40,47 @@ pub struct AppState {
     pub logview: LogviewQueue,
     pub counters: Arc<Counters>,
     database_ready: Arc<OnceCell<()>>,
+    /// 串行化运行配置的“写库、再改内存”，否则内存和数据库可能不一致。
+    config_lock: Arc<Mutex<()>>,
 }
 
 impl AppState {
+    /// 不连接数据库。返回的接收端交给 Logview 写线程。必须在 tokio 运行时内调用。
+    pub fn new(settings: Settings) -> anyhow::Result<(Self, mpsc::Receiver<Command>)> {
+        let db = Arc::new(Database::connect_lazy(&settings.database_url, settings.timezone)?);
+        let (logview, commands) = LogviewQueue::new(settings.logview_buffer_bytes);
+        let app = Self {
+            runtime: Arc::new(RwLock::new(settings.defaults)),
+            reports: Arc::new(ReportService::new(db.clone(), settings.timezone)),
+            settings: Arc::new(settings),
+            db,
+            logview,
+            counters: Arc::default(),
+            database_ready: Arc::default(),
+            config_lock: Arc::default(),
+        };
+        Ok((app, commands))
+    }
+
     pub fn runtime(&self) -> RuntimeConfig {
         *self.runtime.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set_runtime(&self, config: RuntimeConfig) {
+        *self.runtime.write().unwrap_or_else(PoisonError::into_inner) = config;
+    }
+
+    /// 先写库，成功后才在内存生效。`change` 拿到的是已经加载过数据库的当前值，否则会用环境变量的默认值覆盖库里的其他字段。
+    pub async fn update_runtime<E>(&self, change: impl FnOnce(RuntimeConfig) -> Result<RuntimeConfig, E>) -> anyhow::Result<Result<RuntimeConfig, E>> {
+        self.prepare_database().await?;
+        let _guard = self.config_lock.lock().await;
+        let config = match change(self.runtime()) {
+            Ok(config) => config,
+            Err(invalid) => return Ok(Err(invalid)),
+        };
+        self.db.save_runtime(&config).await?;
+        self.set_runtime(config);
+        Ok(Ok(config))
     }
 
     /// 建表并加载运行配置，成功一次后不再执行。
@@ -49,8 +88,7 @@ impl AppState {
         let prepare = async {
             self.db.ensure_schema().await?;
             if let Some(stored) = self.db.load_runtime().await? {
-                let merged = self.runtime().merged(&stored).map_err(anyhow::Error::msg)?;
-                *self.runtime.write().unwrap_or_else(PoisonError::into_inner) = merged;
+                self.set_runtime(self.runtime().merged(&stored).map_err(anyhow::Error::msg)?);
             }
             tracing::info!(runtime = ?self.runtime(), "数据库已就绪");
             anyhow::Ok(())
@@ -71,23 +109,17 @@ impl AppState {
 pub struct Server {
     pub app: AppState,
     pub tcp_addr: SocketAddr,
+    pub http_addr: SocketAddr,
     tcp: TcpListener,
+    http: TcpListener,
+    router: Router,
     logview_done: oneshot::Receiver<()>,
 }
 
 impl Server {
     pub async fn start(settings: Settings) -> anyhow::Result<Self> {
-        let db = Arc::new(Database::connect_lazy(&settings.database_url, settings.timezone)?);
-        let (logview, commands) = LogviewQueue::new(settings.logview_buffer_bytes);
-        let app = AppState {
-            runtime: Arc::new(RwLock::new(settings.defaults)),
-            reports: Arc::new(ReportService::new(db.clone(), settings.timezone)),
-            settings: Arc::new(settings),
-            db,
-            logview,
-            counters: Arc::default(),
-            database_ready: Arc::default(),
-        };
+        let (app, commands) = AppState::new(settings)?;
+        let router = http::router(app.clone())?;
         let connect = async {
             while let Err(error) = app.prepare_database().await {
                 tracing::warn!("数据库还不可用: {error:#}");
@@ -97,8 +129,9 @@ impl Server {
         if timeout(DATABASE_WAIT, connect).await.is_err() {
             tracing::error!("数据库在 {} 秒内没有就绪，先用环境变量里的配置启动，在后台重试", DATABASE_WAIT.as_secs());
         }
-        let tcp = ingest::listen(app.settings.tcp_port).with_context(|| format!("无法监听 TCP 端口 {}", app.settings.tcp_port))?;
-        let tcp_addr = tcp.local_addr()?;
+        let tcp = listen(app.settings.tcp_port).with_context(|| format!("无法监听 TCP 端口 {}", app.settings.tcp_port))?;
+        let http = listen(app.settings.http_port).with_context(|| format!("无法监听 HTTP 端口 {}", app.settings.http_port))?;
+        let (tcp_addr, http_addr) = (tcp.local_addr()?, http.local_addr()?);
 
         let (done, logview_done) = oneshot::channel();
         let (dir, config) = (app.settings.logview_dir.clone(), app.runtime.clone());
@@ -106,13 +139,15 @@ impl Server {
             run_writer(commands, dir, || hour_of(now_ms()), || config.read().unwrap_or_else(PoisonError::into_inner).logview_keep_hours);
             let _ = done.send(());
         })?;
-        Ok(Self { app, tcp_addr, tcp, logview_done })
+        Ok(Self { app, tcp_addr, http_addr, tcp, http, router, logview_done })
     }
 
-    /// 取消 `shutdown` 后最多约 7 秒返回，因为 Docker 默认 10 秒后强杀。
+    /// 取消 `shutdown` 后最多约 7.5 秒返回，因为 Docker 默认 10 秒后强杀。
     pub async fn run(self, shutdown: CancellationToken) -> anyhow::Result<()> {
-        let Self { app, tcp_addr, tcp, logview_done } = self;
-        tracing::info!(%tcp_addr, "CAT 已启动");
+        let Self { app, tcp_addr, http_addr, tcp, http, router, logview_done } = self;
+        tracing::info!(%tcp_addr, %http_addr, "CAT 已启动");
+        let stop_http = CancellationToken::new();
+        let http = tokio::spawn(http::serve(http, router, stop_http.clone()));
         let connections = TaskTracker::new();
         let background = TaskTracker::new();
         background.spawn(ingest::serve_tcp(tcp, app.clone(), shutdown.clone(), connections.clone()));
@@ -136,8 +171,19 @@ impl Server {
             Ok(Err(error)) => tracing::error!("停机时刷盘失败，未写入的报表会丢失: {error:#}"),
             Err(_) => tracing::error!("停机时刷盘超过 {} 秒，未写入的报表会丢失", FINAL_FLUSH.as_secs()),
         }
+        stop_http.cancel();
+        http.await?;
         Ok(())
     }
+}
+
+fn listen(port: u16) -> io::Result<TcpListener> {
+    let socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
+    socket.set_reuse_address(true)?;
+    socket.set_nonblocking(true)?;
+    socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)).into())?;
+    socket.listen(1024)?;
+    TcpListener::from_std(socket.into())
 }
 
 pub async fn run(settings: Settings, shutdown: CancellationToken) -> anyhow::Result<()> {

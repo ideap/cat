@@ -1,11 +1,11 @@
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
 use cat_protocol::{DecodeError, MessageTree, decode};
-use socket2::{Domain, Protocol, SockRef, Socket, TcpKeepalive, Type};
+use socket2::{SockRef, TcpKeepalive};
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{Instant, sleep, timeout_at};
@@ -20,15 +20,6 @@ const READ_BYTES: usize = 64 * 1024;
 const MAX_FUTURE_MS: i64 = 10 * 60 * 1000;
 const DRAIN_IDLE: Duration = Duration::from_millis(200);
 const DRAIN_TOTAL: Duration = Duration::from_secs(2);
-
-pub fn listen(port: u16) -> io::Result<TcpListener> {
-    let socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
-    socket.set_reuse_address(true)?;
-    socket.set_nonblocking(true)?;
-    socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)).into())?;
-    socket.listen(1024)?;
-    TcpListener::from_std(socket.into())
-}
 
 /// 返回 `None` 表示消息时间超出允许范围，整棵树丢弃。
 pub fn report_hour(tree: &MessageTree<'_>, now_ms: i64, late_hours: i64) -> Option<i64> {
