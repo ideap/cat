@@ -1,0 +1,7 @@
+*
+!cat-rs
+!cat-ui
+cat-rs/target
+cat-rs/web
+cat-ui/dist
+cat-ui/node_modules
