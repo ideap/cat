@@ -1,20 +1,22 @@
 FROM node:22-bookworm AS ui
-WORKDIR /ui
-COPY cat-ui/package.json cat-ui/package-lock.json* ./
-RUN npm install
+WORKDIR /src/cat-ui
+COPY cat-ui/package.json cat-ui/package-lock.json ./
+RUN npm ci
 COPY cat-ui ./
-RUN npm run build
+RUN npm run build -- --outDir /out/web --emptyOutDir
 
-FROM maven:3.9.9-eclipse-temurin-21 AS build
-WORKDIR /app
-COPY pom.xml pom.xml
-COPY cat-server cat-server
-COPY --from=ui /cat-server/src/main/resources/static cat-server/src/main/resources/static
-RUN mvn -pl cat-server -am package -DskipTests
+FROM rust:1.100.1-bookworm AS build
+WORKDIR /src
+COPY cat-rs ./
+RUN cargo build --release --locked -p cat-server
 
-FROM eclipse-temurin:21-jre
-WORKDIR /app
-ENV TZ=Asia/Shanghai
-COPY --from=build /app/cat-server/target/cat-server-5.0.0-SNAPSHOT.jar /app/cat-server.jar
+FROM debian:bookworm-slim
+RUN useradd --uid 10001 --create-home cat && install -d -o cat -g cat /data/logview
+COPY --from=build /src/target/release/cat-server /usr/local/bin/cat-server
+COPY --from=ui /out/web /app/web
+ENV CAT_WEB_DIR=/app/web CAT_LOGVIEW_DIR=/data/logview CAT_TIMEZONE=Asia/Shanghai
+USER cat
+VOLUME /data/logview
 EXPOSE 8080 2280
-ENTRYPOINT ["java","-jar","/app/cat-server.jar"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["cat-server", "healthcheck"]
+ENTRYPOINT ["cat-server"]
