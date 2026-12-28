@@ -1,6 +1,6 @@
 # CAT
 
-CAT 是实时应用监控平台。**这个分支（`rust`）是 Rust 版后端，Java 版在 [`master`](https://github.com/ideap/cat/tree/master) 分支。** Rust 版还没有切换上线，目前线上用的仍是 `master` 的 Java 版。
+CAT 是实时应用监控平台。**这个分支（`rust`）是 Rust 版后端，Java 版在 [`master`](https://github.com/ideap/cat/tree/master) 分支。** 线上已在 2026-12-28 切换到本分支的 Rust 版。需要回滚时，从 `master` 构建 Java 版，用原配置连同一个库启动；Rust 运行期间的 Logview 在 Java 版里查不到。
 
 本分支包含 Rust 服务端 `cat-rs`、Vue + TypeScript 控制台 `cat-ui`，以及 Java 客户端。控制台和 Java 客户端与 Java 版相同，换后端不用改。已部署的 Python 服务仍按原协议上报。
 
