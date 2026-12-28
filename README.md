@@ -35,6 +35,8 @@ cd cat-rs && cargo build --release -p cat-server
 CAT_ADVERTISE_IP=10.0.0.5 ./target/release/cat-server
 ```
 
+构建控制台必须带 `--outDir ../cat-rs/web --emptyOutDir`。`cat-ui/vite.config.ts` 的默认输出目录仍是 `master` 上 Java 版的目录，本分支没有它，`.gitignore` 已忽略误生成的目录。
+
 控制台在 `http://127.0.0.1:8080/`。用容器运行见 [docker/README.md](docker/README.md)。
 
 ### 部署前必读
@@ -116,7 +118,12 @@ bash e2e/run.sh
 - `cat-ui`：Vue + TypeScript 控制台
 - [`lib/java`](lib/java)：Java 客户端
 - `script/CatApplication.sql`：MySQL 表结构
-- `cat-server`：Java 版后端，只用来对照，之后会从本分支删除
+
+Java 客户端不在 Cargo 工作区里，要进目录单独构建，生成 `target/cat-client-3.1.0.jar`：
+
+```bash
+cd lib/java && mvn -B -DskipTests -Dmaven.javadoc.skip=true package
+```
 
 ## License
 

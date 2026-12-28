@@ -11,6 +11,7 @@
 cat-ui/node_modules
 cat-ui/dist
 /cat-rs/web/
+/cat-server/
 .idea
 .vscode
 
