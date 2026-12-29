@@ -117,6 +117,7 @@ fn points_of(state: &HourState, kind: ReportKind) -> Vec<(String, bool, Point)> 
         ReportKind::Cross | ReportKind::Dependency | ReportKind::Matrix | ReportKind::Storage => {
             for ((t, target, _, _, _), s) in state.links(kind) {
                 out.push((trend_key(t, target), false, named_point(s)));
+                out.push((trend_key(t, "*"), false, named_point(s)));
                 if t != "Total" {
                     out.push((String::new(), false, named_point(s)));
                 }

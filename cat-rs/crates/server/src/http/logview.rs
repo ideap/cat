@@ -146,7 +146,7 @@ fn owned(frame: &[u8], app: &AppState) -> Option<MessageTree<'static>> {
     })
 }
 
-/// 子事务耗时之和。
+/// 直接子事务耗时之和。
 fn children_micros(tree: &MessageTree<'_>, index: usize) -> u64 {
     let depth = tree.messages[index].depth;
     tree.messages[index + 1..].iter().take_while(|m| m.depth > depth).filter(|m| m.depth == depth + 1 && m.kind == Kind::Transaction).map(|m| m.duration_us).sum()
@@ -209,7 +209,16 @@ pub async fn trace(State(app): State<AppState>, query: Result<Query<LogviewQuery
             let depth = cur.offset + if m.name == "Next" { 0 } else { m.depth };
             let (parent, at) = (cur.tree.message_id.to_string(), m.timestamp_ms);
             match frame(&app, &child).await?.and_then(|f| owned(&f, &app)) {
-                Some(tree) => stack.push(Cursor { tree, next: 0, offset: depth }),
+                Some(tree) => {
+                    // 发起调用的 span 自身耗时要扣掉被调方。
+                    if m.name != "Next"
+                        && let Some(root) = tree.messages.first().filter(|r| r.kind == Kind::Transaction)
+                        && let Some(caller) = spans.last_mut().filter(|s| s.depth + 1 == depth)
+                    {
+                        caller.self_micros = caller.self_micros.saturating_sub(root.duration_us);
+                    }
+                    stack.push(Cursor { tree, next: 0, offset: depth })
+                }
                 None => {
                     let domain = cat_protocol::MessageId::parse(&child).map(|id| id.domain.to_owned()).unwrap_or_default();
                     spans.push(Span { message_id: child, parent_message_id: parent, domain, depth, remote: true, missing: true, start: at, ..Default::default() });

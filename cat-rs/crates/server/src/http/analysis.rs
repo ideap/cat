@@ -231,6 +231,9 @@ pub async fn cache(State(app): State<AppState>, query: ScopeQuery) -> ApiResult<
 }
 
 fn is_gc(name: &str, young: bool) -> bool {
+    if name == "jvm.younggc.count" || name == "jvm.fullgc.count" {
+        return (name == "jvm.younggc.count") == young;
+    }
     let Some(gc) = name.strip_prefix("GC.").filter(|g| g.ends_with("Count")) else { return false };
     let old = ["Old", "ConcurrentMarkSweep", "MarkSweep", "Full"].iter().any(|o| gc.contains(o));
     let is_young = !old && !gc.contains("Concurrent");
@@ -279,7 +282,7 @@ pub async fn statistics(State(app): State<AppState>, query: ScopeQuery) -> ApiRe
                 };
                 let qps = entry.count as f64 / ((to - from) * 3600) as f64;
                 let mut out = row(json!({ "domain": domain, "machines": s.ips.len(), "qps": qps, "qpsPerMachine": qps / machines }), &entry);
-                out["load"] = json!(avg(&|n| n == "System.LoadAverage"));
+                out["load"] = json!(avg(&|n| matches!(n, "System.LoadAverage" | "system.load.average")));
                 out["youngGc"] = json!(avg(&|n| is_gc(n, true)));
                 out["oldGc"] = json!(avg(&|n| is_gc(n, false)));
                 rows.push((qps, out));

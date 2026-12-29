@@ -379,7 +379,10 @@ pub fn heartbeat_values(xml: &str) -> Vec<(String, f64)> {
                 if let (Some(id), Some(v)) = (attr(attrs, "id"), number("value"))
                     && out.len() < 100
                 {
-                    out.insert(clip(&format!("{extension}.{id}")), v);
+                    // 3.x 客户端的指标名已带前缀，如 `jvm.gc` 下的 `jvm.fullgc.count`。
+                    let family = extension.split('.').next().unwrap_or_default();
+                    let prefixed = extension.contains('.') && id.contains('.') || id.strip_prefix(family).is_some_and(|r| r.starts_with('.'));
+                    out.insert(clip(&if prefixed { id.to_owned() } else { format!("{extension}.{id}") }), v);
                 }
             }
             ("gc", _) => {
@@ -401,8 +404,9 @@ pub fn heartbeat_values(xml: &str) -> Vec<(String, f64)> {
 
 /// StatusInfo 里的 jar 列表 `(名称, 版本)`。
 pub fn heartbeat_jars(xml: &str) -> Vec<(String, String)> {
-    let Some((_, rest)) = xml.split_once("<java-classpath>") else { return Vec::new() };
-    let body = rest.split("</java-classpath>").next().unwrap_or_default().trim();
+    let custom = || tags(xml).find(|(n, a, _, _)| *n == "customInfo" && attr(a, "key") == Some("system.java.classpath")).and_then(|(_, a, _, _)| attr(a, "value"));
+    let Some(body) = xml.split_once("<java-classpath>").and_then(|(_, rest)| rest.split("</java-classpath>").next()).or_else(custom) else { return Vec::new() };
+    let body = body.trim();
     let body = body.strip_prefix("<![CDATA[").and_then(|b| b.strip_suffix("]]>")).unwrap_or(body);
     body.split([',', ':', ';'])
         .filter_map(|path| {
@@ -464,5 +468,8 @@ mod tests {
 <os available-processors="4" system-load-average="1.5"/><extension id="JVMHeap"><extensionDetail id="Eden" value="7.0"/></extension></status>"#;
         assert_eq!(heartbeat_values(xml), [("JVMHeap.Eden".to_owned(), 7.0), ("System.LoadAverage".to_owned(), 1.5)]);
         assert_eq!(heartbeat_jars(xml), [("cat-client".to_owned(), "3.1.0".to_owned()), ("b".to_owned(), "-".to_owned())]);
+        let newer = r#"<status><extension id="jvm.gc"><extensionDetail id="jvm.fullgc.count" value="2.0"/></extension><customInfo key="system.java.classpath" value="guava-30.1.jar"/></status>"#;
+        assert_eq!(heartbeat_values(newer), [("jvm.fullgc.count".to_owned(), 2.0)]);
+        assert_eq!(heartbeat_jars(newer), [("guava".to_owned(), "30.1".to_owned())]);
     }
 }
