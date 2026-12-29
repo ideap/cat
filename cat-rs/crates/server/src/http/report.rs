@@ -50,9 +50,16 @@ pub fn hour(app: &AppState, period: Option<&str>) -> Result<i64, ApiError> {
     }
 }
 
-/// `(周期, 起点, 终点)`。
+/// `(周期, 起点, 终点)`。自定义范围的终点不含在内，最长 92 天。
 pub fn range(app: &AppState, period: Option<&str>, report_type: Option<&str>) -> Result<(Span, i64, i64), ApiError> {
-    let span = Span::parse(report_type).ok_or_else(|| ApiError::bad_request("reportType 只能是 hour、day、week、month"))?;
+    if let Some(end) = report_type.and_then(|t| t.strip_prefix("custom")) {
+        let (from, to) = (hour(app, period)?, hour(app, Some(end.trim_start_matches('_')))?);
+        if end.is_empty() || end == "_" || to <= from || to - from > 92 * 24 {
+            return Err(ApiError::bad_request("自定义范围需要晚于起点的 end，且不超过 92 天"));
+        }
+        return Ok((Span::Custom, from, to));
+    }
+    let span = Span::parse(report_type).ok_or_else(|| ApiError::bad_request("reportType 只能是 hour、day、week、month、custom"))?;
     let (from, to) = span.bounds(hour(app, period)?, app.settings.timezone);
     Ok((span, from, to))
 }
@@ -77,23 +84,7 @@ pub async fn report(kind: ReportKind, app: AppState, query: Result<Query<ReportQ
     if span == Span::Hour && ip.is_none() && !query.grouped {
         return success(app.reports.query(kind, &query.domain, from).await.map_err(|e| ApiError::database(&e))?);
     }
-    let mut state = app.reports.merged(span, kind, &query.domain, from, to).await.map_err(|e| ApiError::database(&e))?.state;
-    if let Some(ip) = ip {
-        let machines: Vec<String> = match ip.strip_prefix("group:") {
-            Some(group) => app.ops().domain_groups.get(&query.domain).and_then(|g| g.get(group)).cloned().unwrap_or_default(),
-            None => vec![ip.to_owned()],
-        };
-        if kind == ReportKind::Heartbeat {
-            state.heartbeats.retain(|m, _| machines.contains(m));
-        } else {
-            let mut part = HourState::default();
-            for m in machines.iter().filter_map(|m| state.machines.get(m)) {
-                part.absorb(kind, &internal(m, kind)).map_err(|e| ApiError::database(&e.into()))?;
-            }
-            part.ips = state.ips;
-            state = part;
-        }
-    }
+    let mut state = scoped(&app, kind, &query.domain, (span, from, to), ip).await?;
     if query.grouped && matches!(kind, ReportKind::Transaction | ReportKind::Event) {
         let map = if kind == ReportKind::Transaction { &mut state.transactions } else { &mut state.events };
         for names in map.values_mut() {
@@ -105,12 +96,21 @@ pub async fn report(kind: ReportKind, app: AppState, query: Result<Query<ReportQ
     success(state.content(kind, &query.domain, &period_text(from, app.settings.timezone), false))
 }
 
-fn internal(state: &HourState, kind: ReportKind) -> String {
-    let mut only = HourState::default();
-    only.transactions.clone_from(&state.transactions);
-    only.events.clone_from(&state.events);
-    only.problems.clone_from(&state.problems);
-    only.content(kind, "", "", true).to_string()
+/// `ip` 是机器或 `group:分组名`。
+pub fn machines(app: &AppState, domain: &str, ip: Option<&str>) -> Option<Vec<String>> {
+    let ip = ip.filter(|ip| !ip.is_empty() && *ip != "All")?;
+    Some(match ip.strip_prefix("group:") {
+        Some(group) => app.ops().domain_groups.get(domain).and_then(|g| g.get(group)).cloned().unwrap_or_default(),
+        None => vec![ip.to_owned()],
+    })
+}
+
+pub async fn scoped(app: &AppState, kind: ReportKind, domain: &str, (span, from, to): (Span, i64, i64), ip: Option<&str>) -> Result<HourState, ApiError> {
+    let state = app.reports.merged(span, kind, domain, from, to).await.map_err(|e| ApiError::database(&e))?.state;
+    Ok(match machines(app, domain, ip) {
+        Some(m) => state.only(&m, kind),
+        None => state,
+    })
 }
 
 #[derive(Deserialize)]
@@ -125,15 +125,18 @@ pub struct TrendQuery {
     pub name: Option<String>,
     /// 对比多少天前，或 `baseline`（前 7 天平均）。
     pub compare: Option<String>,
+    pub ip: Option<String>,
 }
 
 /// 小时内的分钟曲线：`(是否 gauge, 60 个点)`。
-fn hourly_points(state: &HourState, report: &str, kind: Option<&str>, name: Option<&str>) -> (bool, Vec<Option<[f64; 3]>>) {
+pub fn hourly_points(state: &HourState, report: &str, kind: Option<&str>, name: Option<&str>) -> (bool, Vec<Option<[f64; 3]>>) {
     let mut out = vec![None; 60];
     let mut gauge_any = false;
     let named = matches!(report, "transaction" | "event");
     for ((group, t, n), (gauge, points)) in &state.extra.series {
-        let hit = if report == "problem" && kind.is_some() {
+        let hit = if report == "problem" && name == Some("*") {
+            group == "problem" && kind.is_none_or(|k| k == t)
+        } else if report == "problem" && kind.is_some() {
             // 问题的 name 形如 `类型:名称`，分钟曲线只按名称记录。
             group == "problem" && Some(t.as_str()) == kind && name.is_some_and(|full| full == n || full.ends_with(&format!(":{n}")))
         } else if named && name.is_none_or(|n| n == "*") {
@@ -153,64 +156,72 @@ fn hourly_points(state: &HourState, report: &str, kind: Option<&str>, name: Opti
     (gauge_any, out)
 }
 
-fn sparse(points: &[Option<Point>]) -> Value {
+pub fn sparse(points: &[Option<Point>]) -> Value {
     let map: serde_json::Map<String, Value> = points.iter().enumerate().filter_map(|(i, p)| p.map(|p| (i.to_string(), serde_json::json!(p)))).collect();
     map.into()
 }
 
-async fn compared(app: &AppState, q: &TrendQuery, hour: i64, kind: Option<&str>, name: Option<&str>) -> anyhow::Result<Vec<Option<Point>>> {
-    let days: Vec<i64> = match q.compare.as_deref() {
-        None | Some("") => return Ok(Vec::new()),
-        Some("baseline") => (1..=7).collect(),
-        Some(d) => vec![d.parse::<i64>().unwrap_or(1).clamp(1, 30)],
-    };
-    let snapshots = load_past(app, &q.domain, hour, &days).await?;
-    Ok(average(&snapshots, &q.report, kind, name))
-}
-
-async fn load_past(app: &AppState, domain: &str, hour: i64, days: &[i64]) -> anyhow::Result<Vec<HourState>> {
-    let mut out = Vec::new();
-    for d in days {
-        let s = app.reports.snapshot(ReportKind::Series, domain, hour - d * 24).await?;
-        if !s.extra.series.is_empty() {
-            out.push(s);
-        }
+fn past_days(app: &AppState, compare: Option<&str>) -> Vec<(i64, f64)> {
+    match compare {
+        None | Some("") => Vec::new(),
+        Some("baseline") => app.ops().weights(),
+        Some(d) => vec![(d.parse::<i64>().unwrap_or(1).clamp(1, 90), 1.0)],
     }
-    Ok(out)
 }
 
-fn average(past: &[HourState], report: &str, kind: Option<&str>, name: Option<&str>) -> Vec<Option<Point>> {
+async fn minutes_of(app: &AppState, domain: &str, hour: i64, only: Option<&[String]>) -> anyhow::Result<HourState> {
+    Ok(match only {
+        Some(m) => app.reports.snapshot(ReportKind::MachineSeries, domain, hour).await?.only(m, ReportKind::Series),
+        None => app.reports.snapshot(ReportKind::Series, domain, hour).await?,
+    })
+}
+
+type Past = Vec<(HourState, f64)>;
+
+fn average(past: &Past, report: &str, kind: Option<&str>, name: Option<&str>) -> Vec<Option<Point>> {
     let mut sum = vec![None; 60];
-    for s in past {
+    let mut weight = 0.0;
+    for (s, w) in past {
+        weight += w;
         for (slot, p) in sum.iter_mut().zip(hourly_points(s, report, kind, name).1) {
             if let Some(p) = p {
-                add_point(slot.get_or_insert([0.0; 3]), p, false);
+                add_point(slot.get_or_insert([0.0; 3]), p.map(|v| v * w), false);
             }
         }
     }
-    sum.into_iter().map(|p| p.map(|p| p.map(|v| v / past.len() as f64))).collect()
+    sum.into_iter().map(|p| p.map(|p| p.map(|v| v / weight))).collect()
 }
 
 /// 曲线。小时模式按分钟，历史模式按小时或天。
 pub async fn trend(State(app): State<AppState>, query: Result<Query<TrendQuery>, QueryRejection>) -> ApiResult<Value> {
     let Query(q) = query?;
-    let kind = ReportKind::parse(&q.report).filter(|k| *k != ReportKind::Series).ok_or_else(|| ApiError::bad_request("report 不支持"))?;
+    let kind = ReportKind::parse(&q.report).filter(|k| k.has_history() && *k != ReportKind::State).ok_or_else(|| ApiError::bad_request("report 不支持"))?;
     let (span, from, to) = range(&app, q.period.as_deref(), q.report_type.as_deref())?;
     let db = |e: anyhow::Error| ApiError::database(&e);
+    let only = machines(&app, &q.domain, q.ip.as_deref()).filter(|_| matches!(kind, ReportKind::Transaction | ReportKind::Event | ReportKind::Problem));
     if span != Span::Hour {
+        let merged = match &only {
+            Some(m) => app.reports.build_for(span, kind, &q.domain, from, to, Some(m)).await,
+            None => app.reports.merged(span, kind, &q.domain, from, to).await,
+        }
+        .map_err(db)?;
+        if kind == ReportKind::Heartbeat && q.name.is_none() {
+            return success(merged.heartbeat(q.kind.as_deref()));
+        }
         let key = q.kind.as_deref().map(|t| trend_key(t, q.name.as_deref().unwrap_or("*")));
-        return success(app.reports.merged(span, kind, &q.domain, from, to).await.map_err(db)?.trend(kind, key.as_deref()));
+        return success(merged.trend(kind, key.as_deref()));
     }
-    let state = app.reports.snapshot(ReportKind::Series, &q.domain, from).await.map_err(db)?;
+    let state = minutes_of(&app, &q.domain, from, only.as_deref()).await.map_err(db)?;
+    let mut past = Past::new();
+    for (d, w) in past_days(&app, q.compare.as_deref()) {
+        let s = minutes_of(&app, &q.domain, from - d * 24, only.as_deref()).await.map_err(db)?;
+        if !s.extra.series.is_empty() {
+            past.push((s, w));
+        }
+    }
     let buckets: Vec<String> = (0..60).map(|m| m.to_string()).collect();
     let whole_group = q.name.is_none() && matches!(kind, ReportKind::Business | ReportKind::Heartbeat);
     if whole_group {
-        let days: Vec<i64> = match q.compare.as_deref() {
-            None | Some("") => vec![],
-            Some("baseline") => (1..=7).collect(),
-            Some(d) => vec![d.parse::<i64>().unwrap_or(1).clamp(1, 30)],
-        };
-        let past = load_past(&app, &q.domain, from, &days).await.map_err(db)?;
         let series: Vec<Value> = state
             .extra
             .series
@@ -223,6 +234,6 @@ pub async fn trend(State(app): State<AppState>, query: Result<Query<TrendQuery>,
         return success(serde_json::json!({ "buckets": buckets, "series": series }));
     }
     let (gauge, points) = hourly_points(&state, &q.report, q.kind.as_deref(), q.name.as_deref());
-    let before = compared(&app, &q, from, q.kind.as_deref(), q.name.as_deref()).await.map_err(db)?;
+    let before = average(&past, &q.report, q.kind.as_deref(), q.name.as_deref());
     success(serde_json::json!({ "buckets": buckets, "trend": { "gauge": gauge, "points": sparse(&points), "compare": sparse(&before) } }))
 }

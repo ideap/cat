@@ -7,12 +7,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::aggregator::HourState;
-use super::extended::{Point, add_point};
+use super::extended::{Point, add_point, heartbeat_values};
 use super::model::{NamedStat, ReportKind};
 use super::service::{ReportService, StateKey, absorb};
 use crate::time::{hour_of, now_ms, period_datetime, period_text};
 
-const MAX_TREND_KEYS: usize = 1000;
+const MAX_TREND_KEYS: usize = 100_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
@@ -20,6 +20,8 @@ pub enum Span {
     Day,
     Week,
     Month,
+    /// 自定义范围，不落库。
+    Custom,
 }
 
 impl Span {
@@ -41,6 +43,7 @@ impl Span {
             Self::Day => "day",
             Self::Week => "week",
             Self::Month => "month",
+            Self::Custom => "custom",
         }
     }
 
@@ -48,7 +51,7 @@ impl Span {
     pub fn bounds(self, hour: i64, tz: Tz) -> (i64, i64) {
         let date = period_datetime(hour, tz).date();
         let (start, end) = match self {
-            Self::Hour => return (hour, hour + 1),
+            Self::Hour | Self::Custom => return (hour, hour + 1),
             Self::Day => (date, date + Days::new(1)),
             Self::Week => {
                 let start = date - Days::new(date.weekday().num_days_from_monday().into());
@@ -107,7 +110,22 @@ fn points_of(state: &HourState, kind: ReportKind) -> Vec<(String, bool, Point)> 
                 out.push((trend_key(status, &format!("{t}:{n}")), false, p));
                 out.push((String::new(), false, p));
             }
+            for ((t, n), issue) in state.issues.iter().filter(|((t, _), _)| t.starts_with("long-")) {
+                let p = [issue.count() as f64, 0.0, 0.0];
+                out.push((trend_key(t, n), false, p));
+                out.push((trend_key(t, "*"), false, p));
+            }
         }
+        // 心跳存成 `[采样数, 0, 总和]`，跨天合并后输出平均值。
+        ReportKind::Heartbeat => {
+            if state.extra.series.is_empty() {
+                for h in state.heartbeats.values() {
+                    out.extend(heartbeat_values(&h.data).into_iter().map(|(n, v)| (trend_key(&h.ip, &n), false, [1.0, 0.0, v])));
+                }
+            }
+            out.extend(series_points(state, "heartbeat"));
+        }
+        ReportKind::State => out.extend(series_points(state, "")),
         ReportKind::Business => {
             for ((n, tags), s) in &state.metrics {
                 let gauge = s.kind == "latest";
@@ -123,9 +141,23 @@ fn points_of(state: &HourState, kind: ReportKind) -> Vec<(String, bool, Point)> 
                 }
             }
         }
-        ReportKind::Heartbeat | ReportKind::Series => {}
+        ReportKind::Series | ReportKind::MachineSeries => {}
     }
     out
+}
+
+fn series_points<'a>(state: &'a HourState, group: &'a str) -> impl Iterator<Item = (String, bool, Point)> + 'a {
+    state.extra.series.iter().filter(move |((g, ..), _)| group.is_empty() || g == group).map(|((_, t, n), (_, points))| {
+        let mut total = [0.0; 3];
+        for p in points.values() {
+            add_point(&mut total, *p, false);
+        }
+        (trend_key(t, n), false, total)
+    })
+}
+
+fn average(points: &BTreeMap<String, Point>) -> BTreeMap<&String, Point> {
+    points.iter().map(|(k, p)| (k, [1.0, 0.0, if p[0] > 0.0 { p[2] / p[0] } else { 0.0 }])).collect()
 }
 
 fn merge_into(trends: &mut Trends, key: String, gauge: bool, bucket: &str, p: Point) {
@@ -149,8 +181,34 @@ pub struct Merged {
 }
 
 impl Merged {
+    pub fn buckets(&self) -> &[String] {
+        &self.stored.buckets
+    }
+
+    pub fn points(&self, key: &str) -> Option<&BTreeMap<String, Point>> {
+        self.stored.trends.get(key).map(|(_, p)| p)
+    }
+
+    pub fn trends(&self) -> impl Iterator<Item = (&str, &str, &BTreeMap<String, Point>)> {
+        self.stored.trends.iter().filter_map(|(k, (_, p))| k.split_once('\u{1f}').map(|(a, b)| (a, b, p)))
+    }
+
+    /// 一台或一组机器在所选范围内的心跳曲线。
+    pub fn heartbeat(&self, ip: Option<&str>) -> Value {
+        let series: Vec<_> =
+            self.trends().filter(|(m, ..)| ip.is_none_or(|ip| ip == *m)).map(|(m, n, p)| json!({ "type": m, "name": n, "gauge": true, "points": average(p) })).collect();
+        json!({ "buckets": self.stored.buckets, "series": series })
+    }
+
     /// 曲线。`key` 为 `None` 时业务指标返回全部，其余只返回总体。
     pub fn trend(&self, kind: ReportKind, key: Option<&str>) -> Value {
+        if kind == ReportKind::Heartbeat && key.is_none() {
+            return self.heartbeat(None);
+        }
+        if kind == ReportKind::Heartbeat {
+            let trend = key.and_then(|k| self.points(k)).map_or(json!({}), |p| json!({ "gauge": true, "points": average(p) }));
+            return json!({ "buckets": self.stored.buckets, "trend": trend });
+        }
         let pick = |k: &str| self.stored.trends.get(k).map_or(json!({}), |(g, p)| json!({ "gauge": g, "points": p }));
         if kind == ReportKind::Business && key.is_none() {
             let series: Vec<_> = self
@@ -174,7 +232,9 @@ impl ReportService {
         if span == Span::Hour {
             return Ok(Merged { state: self.snapshot(kind, domain, start).await?, stored: Stored { buckets: Vec::new(), trends: Trends::new() } });
         }
-        if let Some(found) = self.stored(span, kind, domain, start).await? {
+        if span != Span::Custom
+            && let Some(found) = self.stored(span, kind, domain, start).await?
+        {
             return Ok(found);
         }
         self.build(span, kind, domain, start, end).await
@@ -184,6 +244,12 @@ impl ReportService {
         let Some(content) = self.db().load_history(kind.as_str(), domain, span.as_str(), start).await? else { return Ok(None) };
         let mut state = HourState::default();
         match (state.absorb(kind, &content), serde_json::from_str::<Stored>(&content)) {
+            // 旧版本生成的心跳历史没有曲线，重新合并。
+            (Ok(()), Ok(stored))
+                if kind == ReportKind::Heartbeat && stored.trends.is_empty() && state.heartbeats.values().any(|h| !heartbeat_values(&h.data).is_empty()) =>
+            {
+                Ok(None)
+            }
             (Ok(()), Ok(stored)) => Ok(Some(Merged { state, stored })),
             _ => {
                 tracing::error!(domain, start, "历史报表无法解析，改为从小时报表合并");
@@ -193,46 +259,81 @@ impl ReportService {
     }
 
     async fn build(&self, span: Span, kind: ReportKind, domain: &str, start: i64, end: i64) -> anyhow::Result<Merged> {
+        self.build_for(span, kind, domain, start, end, None).await
+    }
+
+    async fn part(&self, kind: ReportKind, domain: &str, hour: i64) -> anyhow::Result<HourState> {
+        if kind == ReportKind::Heartbeat {
+            let mut state = self.snapshot_of(&[kind, ReportKind::Series], domain, hour).await?;
+            state.extra.series.retain(|(g, ..), _| g == "heartbeat");
+            return Ok(state);
+        }
+        self.snapshot(kind, domain, hour).await
+    }
+
+    /// `machines` 给出时只合并这些机器，历史曲线也就只含这些机器。
+    pub async fn build_for(&self, span: Span, kind: ReportKind, domain: &str, start: i64, end: i64, machines: Option<&[String]>) -> anyhow::Result<Merged> {
         let tz = self.tz();
         let mut state = HourState::default();
         let mut trends = Trends::new();
         let mut buckets = Vec::new();
-        let merge = |state: &mut HourState, trends: &mut Trends, part: &HourState, hour: i64, bucket: &str| {
-            for (key, gauge, p) in points_of(part, kind) {
-                merge_into(trends, key, gauge, bucket, p);
+        let fold = |into: &mut HourState, part: &mut HourState| {
+            // 线程的分钟分布只在单小时内有意义。
+            for issue in part.issues.values_mut().chain(part.machines.values_mut().flat_map(|m| m.issues.values_mut())) {
+                issue.threads.clear();
             }
-            let key = StateKey { domain: domain.to_owned(), hour };
-            absorb(state, &key, kind.as_str(), &part.content(kind, domain, "", true).to_string());
+            let key = StateKey { domain: domain.to_owned(), hour: start };
+            absorb(into, &key, kind.as_str(), &part.content(kind, domain, "", true).to_string());
         };
-        if span == Span::Day {
+        let mut merge = |mut part: Vec<(String, bool, Point)>, mut content: HourState, bucket: &str| {
+            if let Some(machines) = machines {
+                content = content.only(machines, kind);
+                part = points_of(&content, kind);
+            }
+            for (key, gauge, p) in part {
+                merge_into(&mut trends, key, gauge, bucket, p);
+            }
+            fold(&mut state, &mut content);
+        };
+        if span == Span::Day || (span == Span::Custom && end - start <= 48) {
             buckets.extend((start..end).map(|h| period_text(h, tz)));
             for hour in self.hours_in(kind, domain, start, end).await? {
-                let part = self.snapshot(kind, domain, hour).await?;
-                merge(&mut state, &mut trends, &part, hour, &period_text(hour, tz));
+                let part = self.part(kind, domain, hour).await?;
+                merge(points_of(&part, kind), part, &period_text(hour, tz));
             }
         } else {
             let mut days = Vec::new();
             let mut day = start;
             while day < end {
-                let (_, next) = Span::Day.bounds(day, tz);
+                let next = Span::Day.bounds(day, tz).1.min(end);
                 days.push((day, next));
                 buckets.push(period_text(day, tz));
                 day = next;
             }
             for (day, next) in days.into_iter().rev() {
-                let part = match self.stored(Span::Day, kind, domain, day).await? {
-                    Some(found) => found.state,
+                let whole = Span::Day.bounds(day, tz) == (day, next);
+                let stored = if whole { self.stored(Span::Day, kind, domain, day).await? } else { None };
+                let (points, content) = match stored {
+                    Some(found) if matches!(kind, ReportKind::Heartbeat | ReportKind::State) => {
+                        let points = found.stored.trends.into_iter().map(|(key, (gauge, points))| {
+                            let mut total = [0.0; 3];
+                            points.into_values().for_each(|p| add_point(&mut total, p, gauge));
+                            (key, gauge, total)
+                        });
+                        (points.collect(), found.state)
+                    }
+                    Some(found) => (points_of(&found.state, kind), found.state),
                     None => {
-                        let mut total = HourState::default();
+                        let (mut total, mut points) = (HourState::default(), Vec::new());
                         for hour in self.hours_in(kind, domain, day, next).await? {
-                            let key = StateKey { domain: domain.to_owned(), hour };
-                            let hour_state = self.snapshot(kind, domain, hour).await?;
-                            absorb(&mut total, &key, kind.as_str(), &hour_state.content(kind, domain, "", true).to_string());
+                            let mut part = self.part(kind, domain, hour).await?;
+                            points.extend(points_of(&part, kind));
+                            fold(&mut total, &mut part);
                         }
-                        total
+                        (points, total)
                     }
                 };
-                merge(&mut state, &mut trends, &part, day, &period_text(day, tz));
+                merge(points, content, &period_text(day, tz));
             }
         }
         Ok(Merged { state, stored: Stored { buckets, trends } })
@@ -251,7 +352,7 @@ impl ReportService {
         let done: HashSet<_> = if force { HashSet::new() } else { self.db().history_keys(span.as_str(), start).await?.into_iter().collect() };
         let mut built = 0;
         for (d, name) in keys.difference(&done) {
-            let Some(kind) = ReportKind::parse(name).filter(|k| *k != ReportKind::Series) else { continue };
+            let Some(kind) = ReportKind::parse(name).filter(|k| k.has_history()) else { continue };
             if domain.is_some_and(|only| only != d) {
                 continue;
             }

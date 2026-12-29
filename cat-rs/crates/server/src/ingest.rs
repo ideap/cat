@@ -132,7 +132,10 @@ impl Connection {
             self.app.with_stats(|s| s.blocked += 1);
             return;
         }
-        self.app.with_stats(|s| s.count(now, Some(&tree.domain), frame.len() as u64));
+        self.app.with_stats(|s| {
+            s.count(now, Some(&tree.domain), frame.len() as u64);
+            s.delay(now, tree.messages.first().map_or(0, |m| m.timestamp_ms));
+        });
         self.app.reports.apply(hour, &tree, config.long_transaction_ms);
         if !tree.message_id.is_empty() {
             // 必须复制：切片会让整块读缓冲留在 Logview 队列里，而队列上限只按帧长计算。

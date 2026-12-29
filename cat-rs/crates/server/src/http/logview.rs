@@ -31,9 +31,6 @@ pub struct Logview {
     message: Box<RawValue>,
 }
 
-const MAX_TRACE_NODES: usize = 50;
-const MAX_SPANS: usize = 300;
-
 async fn local_frame(app: &AppState, id: &str) -> anyhow::Result<Option<Vec<u8>>> {
     let (dir, id) = (app.settings.logview_dir.clone(), id.to_owned());
     Ok(tokio::task::spawn_blocking(move || find(&dir, &id)).await??)
@@ -168,9 +165,10 @@ pub async fn trace(State(app): State<AppState>, query: Result<Query<LogviewQuery
     let mut services = HashSet::new();
     let mut spans = Vec::new();
     let mut truncated = false;
+    let max_spans = app.ops().limits.max_trace_spans;
     let mut stack = vec![Cursor { tree: start, next: 0, offset: 0 }];
     while let Some(cur) = stack.last_mut() {
-        if spans.len() >= MAX_SPANS {
+        if spans.len() >= max_spans {
             truncated = true;
             break;
         }
@@ -199,7 +197,7 @@ pub async fn trace(State(app): State<AppState>, query: Result<Query<LogviewQuery
             });
         } else if m.kind == Kind::Event && m.mtype == "RemoteCall" && cat_protocol::MessageId::parse(&m.data).is_some() {
             let child = m.data.to_string();
-            if visited.len() >= MAX_TRACE_NODES {
+            if visited.len() >= (max_spans / 5).max(50) {
                 truncated = true;
                 continue;
             }

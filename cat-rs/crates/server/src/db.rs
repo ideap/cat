@@ -69,7 +69,7 @@ impl Database {
     }
 
     pub async fn domains(&self, hour: i64) -> anyhow::Result<Vec<String>> {
-        let sql = "SELECT DISTINCT domain FROM hourly_report WHERE period=? AND (ip='' OR ?<>'') AND del_flag=0";
+        let sql = "SELECT DISTINCT domain FROM hourly_report WHERE period=? AND (ip='' OR ?<>'') AND name<>'state' AND del_flag=0";
         Ok(sqlx::query_scalar(sql).bind(period_datetime(hour, self.tz)).bind(&self.node).fetch_all(&self.pool).await?)
     }
 
@@ -91,6 +91,12 @@ impl Database {
         let sql = "SELECT content FROM hourly_report WHERE name=? AND domain=? AND period=? AND (ip='' OR ?<>'') AND (? OR ip<>?) AND del_flag=0";
         let query = sqlx::query_scalar(sql).bind(name).bind(domain).bind(self.at(hour)).bind(&self.node).bind(include_own).bind(&self.node);
         Ok(query.fetch_all(&self.pool).await?)
+    }
+
+    /// 同 [`Self::load_parts`]，带上节点标识。
+    pub async fn load_node_parts(&self, name: &str, domain: &str, hour: i64) -> anyhow::Result<Vec<(String, String)>> {
+        let sql = "SELECT ip, content FROM hourly_report WHERE name=? AND domain=? AND period=? AND del_flag=0";
+        Ok(sqlx::query_as(sql).bind(name).bind(domain).bind(self.at(hour)).fetch_all(&self.pool).await?)
     }
 
     pub async fn domains_in(&self, from: i64, to: i64) -> anyhow::Result<Vec<String>> {
@@ -123,7 +129,8 @@ impl Database {
     }
 
     pub async fn hourly_keys(&self, from: i64, to: i64) -> anyhow::Result<Vec<(String, String)>> {
-        let sql = "SELECT DISTINCT domain, name FROM hourly_report WHERE period>=? AND period<? AND name<>'series' AND (ip='' OR ?<>'') AND del_flag=0";
+        let sql =
+            "SELECT DISTINCT domain, name FROM hourly_report WHERE period>=? AND period<? AND name NOT IN ('series','machineSeries') AND (ip='' OR ?<>'') AND del_flag=0";
         Ok(sqlx::query_as(sql).bind(self.at(from)).bind(self.at(to)).bind(&self.node).fetch_all(&self.pool).await?)
     }
 
@@ -138,7 +145,7 @@ impl Database {
     pub async fn capacity(&self, from: i64, to: i64, domain: &str) -> anyhow::Result<Vec<(NaiveDateTime, String, String, String, String, i64)>> {
         let sql = "SELECT period, 'hour' AS span, name, domain, ip, CAST(LENGTH(content) AS SIGNED) AS size FROM hourly_report WHERE period>=? AND period<? AND (?='' OR domain=?) AND del_flag=0 \
             UNION ALL SELECT period, span, name, domain, '', CAST(LENGTH(content) AS SIGNED) FROM history_report WHERE period>=? AND period<? AND (?='' OR domain=?) AND del_flag=0 \
-            ORDER BY size DESC LIMIT 200";
+            ORDER BY size DESC LIMIT 1000";
         let (a, b) = (self.at(from), self.at(to));
         let query = sqlx::query_as(sql).bind(a).bind(b).bind(domain).bind(domain).bind(a).bind(b).bind(domain).bind(domain);
         Ok(query.fetch_all(&self.pool).await?)

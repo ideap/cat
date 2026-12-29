@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use super::model::{NamedItem, NamedStat, OTHERS};
 use crate::time::HOUR_MS;
 
-pub const MAX_ENTRIES: usize = 2000;
-pub const MAX_SERIES: usize = 1500;
-const MAX_HEARTBEAT_SERIES: usize = 4000;
+pub const MAX_ENTRIES: usize = 20_000;
+/// 明细分钟曲线条数，足够覆盖满额的类型和名称。
+pub const MAX_SERIES: usize = 100_000;
 
 /// 调用链和存储报表共用的一行。`type` 是分类，`target` 是对端应用、数据库、缓存或入口类型。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -51,8 +51,13 @@ pub struct Extended {
     pub dependency: Links,
     pub matrix: Links,
     pub storage: Links,
-    pub series: BTreeMap<(String, String, String), Minutes>,
+    pub series: Series,
+    /// 0 表示使用默认上限。
+    pub max_links: usize,
+    pub max_series: usize,
 }
+
+pub type Series = BTreeMap<(String, String, String), Minutes>;
 
 pub fn is_call(kind: &str) -> bool {
     matches!(kind, "Call" | "PigeonCall" | "OctoCall")
@@ -88,9 +93,9 @@ fn clip(s: &str) -> String {
     s.char_indices().nth(128).map_or(s, |(i, _)| &s[..i]).to_owned()
 }
 
-fn link<'m>(links: &'m mut Links, kind: &str, target: &str, host: &str, local: &str, name: &str) -> &'m mut NamedStat {
+pub fn link<'m>(links: &'m mut Links, max: usize, kind: &str, target: &str, host: &str, local: &str, name: &str) -> &'m mut NamedStat {
     let mut key = (kind.to_owned(), clip(target), clip(host), clip(local), clip(name));
-    if links.len() >= MAX_ENTRIES && !links.contains_key(&key) {
+    if links.len() >= max && !links.contains_key(&key) {
         key = (kind.to_owned(), OTHERS.into(), String::new(), String::new(), OTHERS.into());
     }
     links.entry(key).or_default()
@@ -102,6 +107,7 @@ pub fn link_items(links: &Links, internal: bool) -> Vec<LinkItem> {
         .map(|((kind, target, host, local, name), s)| {
             let mut stat = s.to_item(kind, name);
             let mut buckets = std::mem::take(&mut stat.durations);
+            stat.detail = None;
             if !internal {
                 stat.sum_us = None;
                 buckets.clear();
@@ -113,7 +119,8 @@ pub fn link_items(links: &Links, internal: bool) -> Vec<LinkItem> {
 
 pub fn absorb_links(links: &mut Links, items: &[LinkItem]) {
     for i in items {
-        link(links, &i.stat.kind, &i.target, &i.host, &i.local, &i.stat.name).merge(&NamedStat::from_item(&NamedItem { durations: i.buckets.clone(), ..i.stat.clone() }));
+        link(links, usize::MAX, &i.stat.kind, &i.target, &i.host, &i.local, &i.stat.name)
+            .merge(&NamedStat::from_item(&NamedItem { durations: i.buckets.clone(), ..i.stat.clone() }));
     }
 }
 
@@ -154,46 +161,42 @@ fn child_events<'t, 'a>(messages: &'t [Message<'a>], depth: u32) -> impl Iterato
     messages.iter().filter(move |m| m.kind == Kind::Event && m.depth == depth + 1)
 }
 
+pub fn series_items(series: &Series) -> Vec<SeriesItem> {
+    series
+        .iter()
+        .map(|((group, kind, name), (gauge, points))| SeriesItem { group: group.clone(), kind: kind.clone(), name: name.clone(), gauge: *gauge, points: points.clone() })
+        .collect()
+}
+
+/// 来自数据库的取值不覆盖内存里同一分钟的 gauge。
+pub fn absorb_series(series: &mut Series, items: Vec<SeriesItem>) {
+    for i in items {
+        let points = &mut series.entry((i.group, i.kind, i.name)).or_insert_with(|| (i.gauge, BTreeMap::new())).1;
+        for (minute, p) in i.points {
+            match points.get_mut(&minute) {
+                Some(existing) if !i.gauge => add_point(existing, p, false),
+                Some(_) => {}
+                None => {
+                    points.insert(minute, p);
+                }
+            }
+        }
+    }
+}
+
 impl Extended {
     pub fn point(&mut self, group: &str, kind: &str, name: &str, minute: u32, p: Point, gauge: bool) {
         if p[0] == 0.0 && !gauge {
             return;
         }
-        let limit = if gauge || !matches!(group, "transaction" | "event" | "problem") { MAX_SERIES + MAX_HEARTBEAT_SERIES } else { MAX_SERIES };
+        let max = if self.max_series == 0 { MAX_SERIES } else { self.max_series };
+        // 汇总曲线、心跳和业务指标多留一倍余量。
+        let limit = if gauge || !matches!(group, "transaction" | "event" | "problem" | "storage") { max * 2 } else { max };
         let key = (group.to_owned(), kind.to_owned(), name.to_owned());
         if self.series.len() < limit {
             add_point(self.series.entry(key).or_insert_with(|| (gauge, BTreeMap::new())).1.entry(minute).or_default(), p, gauge);
         } else if let Some((_, points)) = self.series.get_mut(&key) {
             add_point(points.entry(minute).or_default(), p, gauge);
-        }
-    }
-
-    pub fn series_items(&self) -> Vec<SeriesItem> {
-        self.series
-            .iter()
-            .map(|((group, kind, name), (gauge, points))| SeriesItem {
-                group: group.clone(),
-                kind: kind.clone(),
-                name: name.clone(),
-                gauge: *gauge,
-                points: points.clone(),
-            })
-            .collect()
-    }
-
-    /// 来自数据库的取值不覆盖内存里同一分钟的 gauge。
-    pub fn absorb_series(&mut self, items: Vec<SeriesItem>) {
-        for i in items {
-            let points = &mut self.series.entry((i.group, i.kind, i.name)).or_insert_with(|| (i.gauge, BTreeMap::new())).1;
-            for (minute, p) in i.points {
-                match points.get_mut(&minute) {
-                    Some(existing) if !i.gauge => add_point(existing, p, false),
-                    Some(_) => {}
-                    None => {
-                        points.insert(minute, p);
-                    }
-                }
-            }
         }
     }
 
@@ -207,6 +210,7 @@ impl Extended {
         let messages = &tree.messages;
         let Some(root) = messages.first() else { return };
         let local = tree.ip.as_ref();
+        let max = if self.max_links == 0 { MAX_ENTRIES } else { self.max_links };
         // 每条消息子树的结束位置，避免逐条向后扫描。
         let mut ends = vec![messages.len(); messages.len()];
         let mut open: Vec<usize> = Vec::new();
@@ -240,8 +244,9 @@ impl Extended {
                 } else {
                     continue;
                 };
-                link(&mut self.dependency, category, target, "", "", "").add_batch(&b);
-                link(&mut self.storage, category, target, local, "", op).add_batch(&b);
+                link(&mut self.dependency, max, category, target, "", "", "").add_batch(&b);
+                link(&mut self.storage, max, category, target, local, "", op).add_batch(&b);
+                self.point("storage", category, &format!("{target};{local};{op}"), minute_of(m.timestamp_ms), [b.count as f64, b.fail as f64, b.sum_ms as f64], false);
                 continue;
             }
             let inner = &messages[i + 1..ends[i]];
@@ -263,17 +268,19 @@ impl Extended {
                 let host = find(&["server", "client"]);
                 if target.is_some() || host.is_some() {
                     let target = target.unwrap_or("unknown");
-                    seen.record(link(&mut self.cross, "call", target, host.unwrap_or("unknown"), local, &m.name));
-                    seen.record(link(&mut self.dependency, "RPC", target, "", "", ""));
-                    seen.record(link(&mut self.storage, "RPC", target, host.unwrap_or("default"), "", "call"));
+                    seen.record(link(&mut self.cross, max, "call", target, host.unwrap_or("unknown"), local, &m.name));
+                    seen.record(link(&mut self.dependency, max, "RPC", target, "", "", ""));
+                    seen.record(link(&mut self.storage, max, "RPC", target, host.unwrap_or("default"), "", "call"));
                     let minute = minute_of(m.timestamp_ms);
+                    let point = [1.0, f64::from(u8::from(!seen.success)), m.duration_us as f64 / 1000.0];
+                    self.point("storage", "RPC", &format!("{target};{};call", host.unwrap_or("default")), minute, point, false);
                     self.point("dependency", "RPC", target, minute, [1.0, f64::from(u8::from(!seen.success)), m.duration_us as f64 / 1000.0], false);
                 }
             } else if service {
                 let target = find(&["app"]).or(parent_domain.filter(|_| i == 0));
                 let host = find(&["client"]);
                 if target.is_some() || host.is_some() {
-                    seen.record(link(&mut self.cross, "service", target.unwrap_or("unknown"), host.unwrap_or("unknown"), local, &m.name));
+                    seen.record(link(&mut self.cross, max, "service", target.unwrap_or("unknown"), host.unwrap_or("unknown"), local, &m.name));
                 }
             } else {
                 let (category, target, host, op) = if sql {
@@ -283,9 +290,11 @@ impl Extended {
                     let host = child_events(inner, m.depth).find(|e| e.mtype.ends_with(".server")).map_or(local, |e| e.name.as_ref());
                     ("Cache", kind, host, m.name.as_ref())
                 };
-                seen.record(link(&mut self.dependency, category, target, "", "", ""));
-                seen.record(link(&mut self.storage, category, target, host, "", op));
+                seen.record(link(&mut self.dependency, max, category, target, "", "", ""));
+                seen.record(link(&mut self.storage, max, category, target, host, "", op));
                 let minute = minute_of(m.timestamp_ms);
+                let point = [1.0, f64::from(u8::from(!seen.success)), m.duration_us as f64 / 1000.0];
+                self.point("storage", category, &format!("{target};{host};{op}"), minute, point, false);
                 self.point("dependency", category, target, minute, [1.0, f64::from(u8::from(!seen.success)), m.duration_us as f64 / 1000.0], false);
             }
         }
@@ -294,6 +303,7 @@ impl Extended {
             let name = if root.mtype == "URL" { normalize_url(&root.name) } else { root.name.clone() };
             Observation { success: root.status == "0", duration_us: root.duration_us, sample: &tree.message_id }.record(link(
                 &mut self.matrix,
+                max,
                 "Total",
                 &root.mtype,
                 "",
@@ -318,6 +328,7 @@ impl Extended {
                 until = ends[i];
                 Observation { success: m.status == "0", duration_us: m.duration_us, sample: &tree.message_id }.record(link(
                     &mut self.matrix,
+                    max,
                     part,
                     &root.mtype,
                     "",
@@ -377,7 +388,7 @@ pub fn heartbeat_values(xml: &str) -> Vec<(String, f64)> {
             ("extension", _) => extension = attr(attrs, "id").unwrap_or_default(),
             ("extensionDetail", _) => {
                 if let (Some(id), Some(v)) = (attr(attrs, "id"), number("value"))
-                    && out.len() < 100
+                    && out.len() < 500
                 {
                     // 3.x 客户端的指标名已带前缀，如 `jvm.gc` 下的 `jvm.fullgc.count`。
                     let family = extension.split('.').next().unwrap_or_default();
@@ -388,6 +399,9 @@ pub fn heartbeat_values(xml: &str) -> Vec<(String, f64)> {
             ("gc", _) => {
                 if let (Some(gc), Some(v)) = (attr(attrs, "name"), number("count")) {
                     out.insert(clip(&format!("GC.{}Count", gc.replace(' ', ""))), v);
+                    if let Some(t) = number("time") {
+                        out.insert(clip(&format!("GC.{}Time", gc.replace(' ', ""))), t);
+                    }
                 }
             }
             _ => {

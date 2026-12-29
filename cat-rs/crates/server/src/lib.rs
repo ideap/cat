@@ -4,6 +4,7 @@ pub mod auth;
 pub mod cluster;
 pub mod config;
 pub mod db;
+pub mod expr;
 pub mod http;
 pub mod ingest;
 pub mod logview;

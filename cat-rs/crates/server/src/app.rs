@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use crate::alert::AlertConfig;
+use crate::auth::Access;
 use crate::cluster::{Cluster, NodeStats};
 use crate::config::{RuntimeConfig, Settings};
 use crate::db::Database;
@@ -49,6 +50,8 @@ pub struct AppState {
     pub stats: Arc<std::sync::Mutex<NodeStats>>,
     ops: Arc<RwLock<Arc<Ops>>>,
     alerts: Arc<RwLock<Arc<AlertConfig>>>,
+    access: Arc<RwLock<Arc<Access>>>,
+    flush_lock: Arc<Mutex<()>>,
     ports: Arc<std::sync::OnceLock<(u16, u16)>>,
 }
 
@@ -69,11 +72,14 @@ impl AppState {
             database_ready: Arc::default(),
             config_lock: Arc::default(),
             cluster: Arc::new(Cluster::new()?),
-            stats: Arc::new(std::sync::Mutex::new(NodeStats { started_ms: now_ms(), ..Default::default() })),
+            stats: Arc::new(std::sync::Mutex::new(NodeStats::started(now_ms()))),
             ops: Arc::default(),
             alerts: Arc::default(),
+            access: Arc::default(),
+            flush_lock: Arc::default(),
             ports: Arc::default(),
         };
+        app.reports.set_peer_client(app.cluster.client.clone(), crate::auth::peer_token(&app.settings));
         Ok((app, commands))
     }
 
@@ -106,11 +112,43 @@ impl AppState {
         self.alerts.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    pub fn access(&self) -> Arc<Access> {
+        self.access.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub fn has_role(&self, role: &str) -> bool {
+        self.settings.roles.iter().any(|r| r == role)
+    }
+
+    pub async fn save_access(&self, access: Access) -> anyhow::Result<()> {
+        self.prepare_database().await?;
+        let _guard = self.config_lock.lock().await;
+        self.db.save_config("access", &serde_json::to_string(&access)?).await?;
+        *self.access.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(access);
+        Ok(())
+    }
+
+    fn set_ops(&self, ops: Arc<Ops>) {
+        self.reports.set_ops(ops.clone());
+        *self.ops.write().unwrap_or_else(PoisonError::into_inner) = ops;
+    }
+
+    async fn load_ops(&self) -> anyhow::Result<()> {
+        if let Some(text) = self.db.load_config("ops").await? {
+            match serde_json::from_str(&text) {
+                Ok(ops) if serde_json::to_string(&*self.ops()).ok() != Some(text.clone()) => self.set_ops(Arc::new(ops)),
+                Ok(_) => {}
+                Err(error) => tracing::warn!("忽略数据库中无法解析的配置 ops: {error}"),
+            }
+        }
+        Ok(())
+    }
+
     pub async fn save_ops(&self, ops: Ops) -> anyhow::Result<()> {
         self.prepare_database().await?;
         let _guard = self.config_lock.lock().await;
         self.db.save_config("ops", &serde_json::to_string(&ops)?).await?;
-        *self.ops.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(ops);
+        self.set_ops(Arc::new(ops));
         Ok(())
     }
 
@@ -139,7 +177,8 @@ impl AppState {
         if let Some(stored) = self.db.load_runtime().await? {
             self.set_runtime(self.runtime().merged(&stored).map_err(anyhow::Error::msg)?);
         }
-        self.load_shared("ops", &self.ops).await?;
+        self.load_ops().await?;
+        self.load_shared("access", &self.access).await?;
         self.load_shared("alerts", &self.alerts).await
     }
 
@@ -171,7 +210,8 @@ impl AppState {
             if let Some(stored) = self.db.load_runtime().await? {
                 self.set_runtime(self.runtime().merged(&stored).map_err(anyhow::Error::msg)?);
             }
-            self.load_shared("ops", &self.ops).await?;
+            self.load_ops().await?;
+            self.load_shared("access", &self.access).await?;
             self.load_shared("alerts", &self.alerts).await?;
             tracing::info!(runtime = ?self.runtime(), "数据库已就绪");
             anyhow::Ok(())
@@ -180,8 +220,10 @@ impl AppState {
     }
 
     /// 建表完成前不写库：旧表的 `domain` 不区分大小写，会把两个应用写进同一行。
-    async fn flush(&self) -> anyhow::Result<FlushStats> {
+    pub async fn flush(&self) -> anyhow::Result<FlushStats> {
         self.prepare_database().await.context("数据库不可用")?;
+        let _only = self.flush_lock.lock().await;
+        crate::cluster::record_state(self, now_ms());
         let stats = self.reports.flush().await;
         tracing::debug!(written = stats.written, failed = stats.failed, "报表已刷盘");
         Ok(stats)
@@ -234,7 +276,11 @@ impl Server {
         let http = tokio::spawn(http::serve(http, router, stop_http.clone()));
         let connections = TaskTracker::new();
         let background = TaskTracker::new();
-        background.spawn(ingest::serve_tcp(tcp, app.clone(), shutdown.clone(), connections.clone()));
+        if app.has_role("consumer") {
+            background.spawn(ingest::serve_tcp(tcp, app.clone(), shutdown.clone(), connections.clone()));
+        } else {
+            drop(tcp);
+        }
         background.spawn(shutdown.clone().run_until_cancelled_owned(flush_forever(app.clone())));
         background.spawn(shutdown.clone().run_until_cancelled_owned(purge_forever(app.clone())));
         background.spawn(shutdown.clone().run_until_cancelled_owned(crate::cluster::run_forever(app.clone())));
@@ -295,7 +341,7 @@ async fn flush_forever(app: AppState) {
 async fn history_forever(app: AppState) {
     sleep(Duration::from_secs(30)).await;
     loop {
-        if crate::cluster::is_leader(&app) {
+        if crate::cluster::leads(&app, "job") {
             match app.reports.run_history_job(app.settings.late_hours).await {
                 Ok(built) => tracing::info!(built, "历史报表合并完成"),
                 Err(error) => tracing::warn!("历史报表合并失败: {error:#}"),

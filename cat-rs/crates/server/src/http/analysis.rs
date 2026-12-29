@@ -15,8 +15,6 @@ use crate::report::history::Span;
 use crate::report::model::{NamedStat, ReportKind};
 use crate::time::period_text;
 
-const MAX_DOMAINS: usize = 300;
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Scope {
@@ -47,7 +45,8 @@ impl Scope {
     async fn each(&self, app: &AppState, kind: ReportKind) -> Result<Vec<(String, HourState)>, ApiError> {
         let (span, from, to) = self.range(app)?;
         let mut out = Vec::new();
-        for domain in app.reports.domains_in(from, to).await.into_iter().take(MAX_DOMAINS) {
+        let ops = app.ops();
+        for domain in app.reports.domains_in(from, to).await.into_iter().filter(|d| !ops.ignored_domains.contains(d)).take(ops.limits.max_domains) {
             let state = app.reports.merged(span, kind, &domain, from, to).await.map_err(db)?.state;
             out.push((domain, state));
         }
@@ -79,8 +78,22 @@ fn total<'a>(stats: impl Iterator<Item = &'a NamedStat>) -> NamedStat {
     all
 }
 
-fn health(app: &AppState, s: &NamedStat) -> &'static str {
+pub fn health(app: &AppState, kind: &str, from: &str, to: &str, s: &NamedStat) -> &'static str {
     let t = &app.ops().topology;
+    if let Some(r) = t.rule(kind, from, to) {
+        if s.count == 0 || (r.min_count > 0 && s.count <= r.min_count) {
+            return "ok";
+        }
+        let avg = s.sum_us as f64 / 1000.0 / s.count.max(1) as f64;
+        let over = |fail: u64, ms: f64| (fail > 0 && s.fail >= fail) || (ms > 0.0 && avg >= ms);
+        return if over(r.error_fail, r.error_ms) {
+            "error"
+        } else if over(r.warning_fail, r.warning_ms) {
+            "warning"
+        } else {
+            "ok"
+        };
+    }
     let percent = if s.count == 0 { 0.0 } else { s.fail as f64 * 100.0 / s.count as f64 };
     if s.fail > 0 && percent >= t.error_percent {
         "error"
@@ -95,25 +108,43 @@ fn health(app: &AppState, s: &NamedStat) -> &'static str {
 pub async fn top(State(app): State<AppState>, query: ScopeQuery) -> ApiResult<Value> {
     let Query(q) = query?;
     let (span, from, to) = q.range(&app)?;
-    let ops = app.ops();
+    let (ops, alerts) = (app.ops(), app.alerts());
     let mut items = Vec::new();
-    for domain in app.reports.domains_in(from, to).await.into_iter().take(MAX_DOMAINS) {
+    for domain in app.reports.domains_in(from, to).await.into_iter().filter(|d| !ops.ignored_domains.contains(d)).take(ops.limits.max_domains) {
         let problems = app.reports.merged(span, ReportKind::Problem, &domain, from, to).await.map_err(db)?.state;
-        let mut errors: Vec<(&String, u64)> = problems.problems.iter().filter(|((s, _, _), _)| is_exception(s)).map(|((_, _, n), (c, _))| (n, *c)).collect();
+        let group = ops.project(&domain).map(|p| p.group.clone()).unwrap_or_default();
+        if q.keyword.as_deref().is_some_and(|k| !k.is_empty() && k != group) {
+            continue;
+        }
+        let mut slow: BTreeMap<&str, u64> = BTreeMap::new();
+        for ((t, _), i) in problems.issues.iter().filter(|((t, _), _)| t.starts_with("long-")) {
+            *slow.entry(t).or_default() += i.count();
+        }
+        let mut hosts: BTreeMap<&str, u64> = BTreeMap::new();
+        for (ip, m) in &problems.machines {
+            let n: u64 = m.problems.iter().filter(|((s, _, n), _)| is_exception(s) && !alerts.excluded(&domain, n)).map(|(_, (c, _))| c).sum();
+            if n > 0 {
+                hosts.insert(ip, n);
+            }
+        }
+        let mut errors: Vec<(&String, u64)> =
+            problems.problems.iter().filter(|((s, _, n), _)| is_exception(s) && !alerts.excluded(&domain, n)).map(|((_, _, n), (c, _))| (n, *c)).collect();
         errors.sort_by_key(|(_, c)| std::cmp::Reverse(*c));
         let mut minutes = [0u64; 60];
         if span == Span::Hour && !errors.is_empty() {
             let series = app.reports.snapshot(ReportKind::Series, &domain, from).await.map_err(db)?;
-            if let Some((_, points)) = series.extra.series.get(&("error".into(), String::new(), String::new())) {
-                for (m, p) in points {
-                    minutes[*m as usize % 60] += p[0] as u64;
+            let by_name = !alerts.excludes.is_empty();
+            for ((g, t, n), (_, points)) in &series.extra.series {
+                if if by_name { g == "problem" && is_exception(t) && !alerts.excluded(&domain, n) } else { g == "error" } {
+                    for (m, p) in points {
+                        minutes[*m as usize % 60] += p[0] as u64;
+                    }
                 }
             }
         }
         let count: u64 = errors.iter().map(|(_, c)| c).sum();
-        let group = ops.project(&domain).map(|p| p.group.clone()).unwrap_or_default();
         let detail: Vec<Value> = errors.iter().take(5).map(|(n, c)| json!({ "name": n, "count": c })).collect();
-        items.push((count, json!({ "domain": domain, "group": group, "errors": count, "problems": problems.problems.values().map(|(c, _)| c).sum::<u64>(), "minutes": minutes.to_vec(), "detail": detail })));
+        items.push((count, json!({ "domain": domain, "group": group, "errors": count, "problems": problems.problems.values().map(|(c, _)| c).sum::<u64>(), "minutes": minutes.to_vec(), "detail": detail, "long": slow, "machines": hosts })));
     }
     items.sort_by_key(|(c, _)| std::cmp::Reverse(*c));
     success(json!({ "period": period_text(from, app.settings.timezone), "items": items.into_iter().map(|(_, v)| v).collect::<Vec<_>>() }))
@@ -153,10 +184,17 @@ pub async fn topology(State(app): State<AppState>, query: ScopeQuery) -> ApiResu
         let node_kind = if kind == "RPC" { "app" } else { kind.as_str() };
         nodes.entry(caller.clone()).or_insert_with(|| ("app".into(), NamedStat::default()));
         nodes.entry(target.clone()).or_insert_with(|| (node_kind.into(), NamedStat::default())).1.merge(s);
-        list.push(row(json!({ "from": caller, "to": target, "type": kind, "health": health(&app, s) }), s));
+        list.push(row(json!({ "from": caller, "to": target, "type": kind, "health": health(&app, kind, caller, target, s) }), s));
     }
-    let nodes: Vec<Value> = nodes.iter().map(|(id, (kind, s))| row(json!({ "id": id, "kind": kind, "health": health(&app, s) }), s)).collect();
-    success(json!({ "period": period_text(from, app.settings.timezone), "nodes": nodes, "edges": list }))
+    let ops = app.ops();
+    let nodes: Vec<Value> = nodes
+        .iter()
+        .map(|(id, (kind, s))| {
+            let group = ops.project(id).map_or("", |p| p.group.as_str());
+            row(json!({ "id": id, "kind": kind, "group": group, "health": health(&app, if kind == "app" { "RPC" } else { kind }, "", id, s) }), s)
+        })
+        .collect();
+    success(json!({ "period": period_text(from, app.settings.timezone), "nodes": nodes, "edges": list, "columns": ops.topology.columns }))
 }
 
 pub async fn dependency(State(app): State<AppState>, query: ScopeQuery) -> ApiResult<Value> {
@@ -169,9 +207,9 @@ pub async fn dependency(State(app): State<AppState>, query: ScopeQuery) -> ApiRe
     let mut out = Vec::new();
     for ((caller, kind, target), s) in &edges(&app, &q).await? {
         if caller == domain {
-            out.push(row(json!({ "direction": "out", "peer": target, "type": kind, "health": health(&app, s) }), s));
+            out.push(row(json!({ "direction": "out", "peer": target, "type": kind, "health": health(&app, kind, caller, target, s) }), s));
         } else if target == domain && kind == "RPC" {
-            out.push(row(json!({ "direction": "in", "peer": caller, "type": kind, "health": health(&app, s) }), s));
+            out.push(row(json!({ "direction": "in", "peer": caller, "type": kind, "health": health(&app, kind, caller, target, s) }), s));
         }
     }
     success(json!({ "domain": domain, "period": period_text(from, app.settings.timezone), "items": out }))
@@ -182,27 +220,62 @@ pub async fn storage(State(app): State<AppState>, query: ScopeQuery) -> ApiResul
     let Query(q) = query?;
     let (_, from, _) = q.range(&app)?;
     let category = q.kind.as_deref().filter(|k| !k.is_empty()).unwrap_or("SQL");
+    let (ops, (_, _, to)) = (app.ops(), q.range(&app)?);
+    let slow_ms = match category {
+        "SQL" => 1000,
+        "Cache" => 50,
+        _ => 100,
+    };
+    let slow = |s: &NamedStat| s.durations.range(slow_ms..).map(|(_, n)| n).sum::<u64>();
+    let meta = |id: &str| ops.storage_groups.iter().find(|g| g.id == id && crate::ops::hit(&g.kind, category));
+    let wanted = q.keyword.as_deref().unwrap_or_default();
+    let mut raised: BTreeMap<String, [u64; 2]> = BTreeMap::new();
+    let (a, b) = crate::alert::bounds(&app, from, to);
+    for r in crate::alert::records(&app.db, a, b, q.domain()).await.unwrap_or_default().into_iter().filter(|r| r.source == "storage" && r.level != "recovered") {
+        // 内容形如 `应用 storage SQL/库;机器;操作 最近…`。
+        if let Some((kind, target)) = r.content.split(' ').nth(2).and_then(|v| v.split_once('/'))
+            && kind == category
+        {
+            raised.entry(target.split(';').next().unwrap_or_default().to_owned()).or_default()[usize::from(r.level == "error")] += 1;
+        }
+    }
     let mut summary: BTreeMap<String, NamedStat> = BTreeMap::new();
     let mut items = Vec::new();
     for (domain, state) in q.each(&app, ReportKind::Storage).await? {
         if !q.domain().is_empty() && q.domain() != domain {
             continue;
         }
-        let links: crate::report::extended::Links = state.extra.storage.into_iter().filter(|(k, ..)| k.0 == category).collect();
+        let links: crate::report::extended::Links =
+            state.extra.storage.into_iter().filter(|((k, id, ..), _)| k == category && (wanted.is_empty() || meta(id).is_some_and(|g| g.group == wanted))).collect();
         for mut item in link_items(&links, false) {
             summary
                 .entry(item.target.clone())
                 .or_default()
                 .merge(&links[&(item.stat.kind.clone(), item.target.clone(), item.host.clone(), item.local.clone(), item.stat.name.clone())]);
+            let long = slow(&links[&(item.stat.kind.clone(), item.target.clone(), item.host.clone(), item.local.clone(), item.stat.name.clone())]);
             item.local = domain.clone();
-            items.push(item);
+            let mut v = json!(item);
+            v["longCount"] = json!(long);
+            items.push(v);
         }
     }
-    items.sort_by_key(|i| std::cmp::Reverse(i.stat.count));
+    items.sort_by_key(|i| std::cmp::Reverse(i["count"].as_u64()));
     let mut summary: Vec<_> = summary.iter().collect();
     summary.sort_by_key(|(_, s)| std::cmp::Reverse(s.count));
-    let summary: Vec<Value> = summary.into_iter().map(|(id, s)| row(json!({ "id": id, "health": health(&app, s) }), s)).collect();
-    success(json!({ "period": period_text(from, app.settings.timezone), "type": category, "summary": summary, "items": items }))
+    let groups: BTreeSet<&str> = ops.storage_groups.iter().filter(|g| crate::ops::hit(&g.kind, category) && !g.group.is_empty()).map(|g| g.group.as_str()).collect();
+    let summary: Vec<Value> = summary
+        .into_iter()
+        .map(|(id, s)| {
+            let [warning, error] = raised.get(id).copied().unwrap_or_default();
+            let g = meta(id).cloned().unwrap_or_default();
+            row(
+                json!({ "id": id, "health": health(&app, category, "", id, s), "longCount": slow(s), "title": g.title, "group": g.group, "link": g.link,
+                "warningAlerts": warning, "errorAlerts": error }),
+                s,
+            )
+        })
+        .collect();
+    success(json!({ "period": period_text(from, app.settings.timezone), "type": category, "longMs": slow_ms, "groups": groups, "summary": summary, "items": items }))
 }
 
 /// 缓存命中率。事件约定为 `Cache.<集群>`，名称含 `Hit`/`Missed`；也接受 `Cache.Result` 的 hit/miss。
@@ -304,7 +377,7 @@ pub async fn statistics(State(app): State<AppState>, query: ScopeQuery) -> ApiRe
             // 按应用汇总告警次数，查询的是所选范围内的记录。
             let (a, b) = crate::alert::bounds(&app, from, to);
             let mut summary: BTreeMap<(String, String, String), [u64; 2]> = BTreeMap::new();
-            for r in crate::alert::records(&app.db, a, b, "").await.map_err(db)? {
+            for r in crate::alert::records(&app.db, a, b, "").await.map_err(db)?.into_iter().filter(|r| r.level != "recovered") {
                 summary.entry((r.domain, r.rule_name, r.source)).or_default()[usize::from(r.level == "error")] += 1;
             }
             rows.extend(
@@ -313,7 +386,27 @@ pub async fn statistics(State(app): State<AppState>, query: ScopeQuery) -> ApiRe
                 }),
             );
         }
-        _ => return Err(ApiError::bad_request("type 只能是 service、client、heavy、utilization、jar、alert")),
+        // 全站汇总：把各应用中配置的类型合在一起。给出 keyword 时列出该类型下各应用的贡献。
+        "all" | "allEvent" => {
+            let (report, name) = if kind == "all" { (ReportKind::Transaction, "transaction") } else { (ReportKind::Event, "event") };
+            let ops = app.ops();
+            let rules: Vec<_> = ops.all_report.iter().filter(|r| r.report == name).collect();
+            let only = q.keyword.as_deref().unwrap_or_default();
+            let mut merged: BTreeMap<(String, String), (NamedStat, BTreeSet<String>)> = BTreeMap::new();
+            for (domain, s) in q.each(&app, report).await? {
+                let map = if report == ReportKind::Transaction { &s.transactions } else { &s.events };
+                for r in rules.iter().filter(|r| only.is_empty() || r.kind == only) {
+                    for (n, stat) in map.get(&r.kind).into_iter().flatten().filter(|(n, _)| crate::ops::hit(&r.name, n)) {
+                        let key = if only.is_empty() { n.clone() } else { domain.clone() };
+                        let e = merged.entry((r.kind.clone(), key)).or_default();
+                        e.0.merge(stat);
+                        e.1.insert(domain.clone());
+                    }
+                }
+            }
+            rows.extend(merged.iter().map(|((t, n), (s, d))| (s.count as f64, row(json!({ "type": t, "name": n, "domains": d.len() }), s))));
+        }
+        _ => return Err(ApiError::bad_request("type 只能是 service、client、heavy、utilization、jar、alert、all、allEvent")),
     }
     rows.sort_by(|a, b| b.0.total_cmp(&a.0));
     success(json!({ "period": period_text(from, app.settings.timezone), "items": rows.into_iter().take(500).map(|(_, v)| v).collect::<Vec<_>>() }))

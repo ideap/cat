@@ -31,6 +31,21 @@ pub struct Settings {
     pub alert_interval: Duration,
     /// `(用户名, 密码)`。设置后写操作需要登录。
     pub admin: Option<(String, String)>,
+    pub roles: Vec<String>,
+    /// `(LDAP 地址, 用户 DN 模板, 默认角色级别)`。
+    pub ldap: Option<(String, String, u32)>,
+    pub smtp: Option<Smtp>,
+}
+
+pub const ROLES: [&str; 4] = ["consumer", "job", "alarm", "send"];
+
+#[derive(Clone)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    pub tls: String,
+    pub from: String,
+    pub login: Option<(String, String)>,
 }
 
 impl Settings {
@@ -52,7 +67,46 @@ impl Settings {
             Some(password) => Some((get("CAT_ADMIN_USER").filter(|u| !u.is_empty()).unwrap_or_else(|| "admin".into()), password)),
             None => None,
         };
+        let env = |name: &str| get(name).filter(|v| !v.trim().is_empty());
+        let roles: Vec<String> = env("CAT_ROLES")
+            .map_or_else(|| ROLES.map(String::from).to_vec(), |v| if v == "console" { Vec::new() } else { v.split(',').map(|r| r.trim().to_owned()).collect() });
+        if let Some(bad) = roles.iter().find(|r| !ROLES.contains(&r.as_str())) {
+            return Err(anyhow!("CAT_ROLES 的值 {bad:?} 无效，可选 consumer、job、alarm、send，或单独写 console"));
+        }
+        let ldap = match env("CAT_LDAP_URL") {
+            Some(_) if admin.is_none() => return Err(anyhow!("使用 LDAP 前需设置 CAT_ADMIN_PASSWORD")),
+            Some(url) if !url.starts_with("ldap://") && !url.starts_with("ldaps://") => return Err(anyhow!("CAT_LDAP_URL 需以 ldap:// 或 ldaps:// 开头")),
+            Some(url) => {
+                let template = env("CAT_LDAP_USER_DN_TPL").filter(|t| t.contains("{0}")).ok_or_else(|| anyhow!("CAT_LDAP_USER_DN_TPL 需包含 {{0}}"))?;
+                Some((url, template, read(&get, "CAT_LDAP_ROLE", "1", parse)?))
+            }
+            None => None,
+        };
+        let smtp = match env("CAT_SMTP_HOST") {
+            Some(host) => {
+                let tls = read(&get, "CAT_SMTP_TLS", "starttls", |v| match v {
+                    "starttls" | "tls" | "none" => Ok(v.to_owned()),
+                    _ => Err("只能是 starttls、tls 或 none".into()),
+                })?;
+                let port = match tls.as_str() {
+                    "tls" => "465",
+                    "none" => "25",
+                    _ => "587",
+                };
+                Some(Smtp {
+                    host,
+                    port: read(&get, "CAT_SMTP_PORT", port, parse::<NonZeroU16>)?.get(),
+                    tls,
+                    from: env("CAT_SMTP_FROM").ok_or_else(|| anyhow!("CAT_SMTP_FROM 未设置"))?,
+                    login: env("CAT_SMTP_USER").map(|u| (u, env("CAT_SMTP_PASSWORD").unwrap_or_default())),
+                })
+            }
+            None => None,
+        };
         Ok(Self {
+            roles,
+            ldap,
+            smtp,
             node_id: read(&get, "CAT_NODE_ID", "", parse_node_id)?,
             node_url: read(&get, "CAT_NODE_URL", "", parse_node_url)?,
             alert_interval: Duration::from_millis(read(&get, "CAT_ALERT_INTERVAL_MS", "60000", parse::<NonZeroU64>)?.get()),
