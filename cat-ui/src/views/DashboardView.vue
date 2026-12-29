@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiGet, errorText, query } from '../api'
+import { apiGet, errorText, fixed, query } from '../api'
 import ScopeBar from '../components/ScopeBar.vue'
 import Chart from '../components/Chart.vue'
 import { scope, type Row } from '../scope'
@@ -19,6 +19,8 @@ async function load({ period, reportType }: Record<string, string>) {
   try {
     const [top, o] = await Promise.all([apiGet<{ items: Row[] }>(query('/api/top', { period, reportType })), apiGet<Row>(query('/api/overview', { period, reportType }))])
     items.value = top.items
+    range.value = period
+    health.value = null
     overview.value = o
   } catch (e) {
     error.value = errorText(e)
@@ -37,6 +39,23 @@ const total = computed(() => {
 })
 const peak = computed(() => Math.max(1, ...failing.value.flatMap(i => i.minutes)))
 const level = (n: number) => (n === 0 ? '' : n / peak.value > 0.6 ? 'l3' : n / peak.value > 0.25 ? 'l2' : 'l1')
+const range = ref('')
+const health = ref<Row | null>(null)
+const kinds = ['url', 'service', 'sql', 'call', 'cache']
+const names: Record<string, string> = { url: 'URL', service: 'Service', sql: 'SQL', call: 'Call', cache: 'Cache' }
+const slow = computed(() => kinds.some(k => shown.value.some(i => i.long?.[`long-${k}`])))
+const hosts = (i: Row) => Object.entries<number>(i.machines || {}).sort((a, b) => b[1] - a[1]).slice(0, 3)
+
+async function inspect(domain: string) {
+  try {
+    health.value = await apiGet(query('/api/health', { domain, minutes: '60', period: current.value ? '' : range.value }))
+    window.scrollTo({ top: 0 })
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+const checked = computed(() => kinds.filter(k => health.value?.metrics[k].some((m: Row) => m.count)))
+
 const to = (path: string, domain: string) => ({ path, query: { domain } })
 </script>
 
@@ -64,6 +83,19 @@ const to = (path: string, domain: string) => ({ path, query: { domain } })
         <div class="stat"><span>本节点已接收</span><strong>{{ overview.received }}</strong></div>
         <div class="stat"><span>本节点丢失</span><strong>{{ overview.lost }}</strong></div>
       </div>
+      <div v-if="health" class="panel">
+        <div class="panel-head">
+          <strong>{{ health.domain }} {{ current ? '最近 60 分钟' : '该小时' }}健康度</strong>
+          <button class="plain" @click="health = null">关闭</button>
+        </div>
+        <div class="facts">
+          <div><span>异常</span><b>{{ health.errors.reduce((s: number, e: Row) => s + e.count, 0) }}</b></div>
+          <div v-for="k in checked" :key="k"><span>{{ names[k] }} 次数 / 失败</span><b>{{ health.metrics[k].reduce((s: number, e: Row) => s + e.count, 0) }} / {{ fixed(health.metrics[k].reduce((s: number, e: Row) => s + e.failCount, 0)) }}</b></div>
+        </div>
+        <div class="charts wide">
+          <Chart v-for="k in checked" :key="k" :title="`${names[k]} 每分钟次数`" :labels="health.metrics[k].map((m: Row) => m.time.slice(11))" :values="health.metrics[k].map((m: Row) => m.count)" />
+        </div>
+      </div>
       <div v-if="items.length === 0" class="empty">当前周期还没有应用数据</div>
       <template v-else>
         <Chart v-if="hourly && failing.length" title="每分钟异常数" :labels="labels" :values="total" color="#b42318" :height="160" gap />
@@ -72,20 +104,25 @@ const to = (path: string, domain: string) => ({ path, query: { domain } })
             <div class="panel-head"><router-link :to="to('/problem', i.domain)"><strong>{{ i.domain }}</strong></router-link><span class="fail">{{ i.errors }}</span></div>
             <div v-if="hourly" class="heat"><i v-for="(n, m) in i.minutes" :key="m" :class="level(n)" :title="`${m} 分：${n} 个异常`" /></div>
             <div v-for="d in i.detail" :key="d.name" class="line"><span :title="d.name">{{ d.name }}</span><b>{{ d.count }}</b></div>
+            <div v-if="hosts(i).length" class="hosts links">
+              <span v-for="[h, n] in hosts(i)" :key="h" class="mono">{{ h }} ×{{ n }}</span>
+            </div>
           </div>
         </div>
         <div v-else class="empty">当前周期没有异常</div>
         <h3>全部应用</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>应用</th><th>分组</th><th class="num">异常</th><th class="num">Problem</th><th>入口</th></tr></thead>
+            <thead><tr><th>应用</th><th>分组</th><th class="num">异常</th><th class="num">Problem</th><template v-if="slow"><th v-for="k in kinds" :key="k" class="num">慢{{ names[k] }}</th></template><th>入口</th></tr></thead>
             <tbody>
               <tr v-for="i in shown" :key="i.domain">
                 <td>{{ i.domain }}</td>
                 <td>{{ i.group || '-' }}</td>
                 <td class="num" :class="{ fail: i.errors > 0 }">{{ i.errors }}</td>
                 <td class="num">{{ i.problems }}</td>
+                <template v-if="slow"><td v-for="k in kinds" :key="k" class="num">{{ i.long?.[`long-${k}`] || 0 }}</td></template>
                 <td class="links">
+                  <a v-if="hourly" href="#" @click.prevent="inspect(i.domain)">健康度</a>
                   <router-link v-for="p in ['Transaction', 'Event', 'Problem', 'Heartbeat', 'Cross', 'Business']" :key="p" :to="to(`/${p.toLowerCase()}`, i.domain)">{{ p }}</router-link>
                 </td>
               </tr>

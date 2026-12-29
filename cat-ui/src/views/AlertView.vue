@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiGet, errorText, fixed, query } from '../api'
 import ScopeBar from '../components/ScopeBar.vue'
+import DataTable from '../components/DataTable.vue'
 import { scope, type Row } from '../scope'
 
 const route = useRoute()
@@ -21,12 +22,26 @@ onUnmounted(() => {
 async function load(p: Record<string, string>) {
   error.value = ''
   try {
-    records.value = await apiGet(query('/api/alerts', { ...p, reportType: p.reportType || 'hour' }))
+    const q = { ...p, reportType: p.reportType || 'hour' }
+    if (p.domain) {
+      const s = await apiGet<Row>(query('/api/alerts/summary', q))
+      records.value = s.alerts
+      related.value = s.related
+    } else {
+      records.value = await apiGet(query('/api/alerts', q))
+      related.value = {}
+    }
   } catch (e) {
     error.value = errorText(e)
   }
 }
-const shown = computed(() => (records.value || []).filter(r => !level.value || r.level === level.value))
+const source = ref('')
+const related = ref<Record<string, Row[]>>({})
+const titles: Record<string, string> = { errors: '同期异常', failures: '同期失败', dependencies: '同期依赖异常' }
+const links: Record<string, string> = { exception: '/problem', system: '/state' }
+const page = (s: string) => links[s] || (['transaction', 'event', 'problem', 'business', 'heartbeat', 'dependency', 'storage'].includes(s) ? `/${s}` : '/')
+const sources = computed(() => [...new Set((records.value || []).map(r => r.source as string))])
+const shown = computed(() => (records.value || []).filter(r => (!level.value || r.level === level.value) && (!source.value || r.source === source.value)))
 </script>
 
 <template>
@@ -39,7 +54,10 @@ const shown = computed(() => (records.value || []).filter(r => !level.value || r
     </div>
     <ScopeBar global global-label="全部应用" @load="load" @error="e => (error = e)">
       <label class="field">级别
-        <select v-model="level"><option value="">全部</option><option value="error">error</option><option value="warning">warning</option></select>
+        <select v-model="level"><option value="">全部</option><option value="error">error</option><option value="warning">warning</option><option value="recovered">已恢复</option></select>
+      </label>
+      <label v-if="sources.length" class="field">来源
+        <select v-model="source"><option value="">全部</option><option v-for="s in sources" :key="s" :value="s">{{ s }}</option></select>
       </label>
     </ScopeBar>
     <p v-if="error" class="banner error">{{ error }}</p>
@@ -51,7 +69,7 @@ const shown = computed(() => (records.value || []).filter(r => !level.value || r
           <tr v-for="(r, i) in shown" :key="i">
             <td class="time">{{ r.alertTime.replace('T', ' ') }}</td>
             <td class="time"><span class="dot" :class="r.level" />{{ r.level }}</td>
-            <td><router-link :to="{ path: `/${r.source}`, query: { domain: r.domain, period: r.alertTime.slice(0, 13) + ':00', reportType: 'hour' } }">{{ r.domain }}</router-link></td>
+            <td><router-link :to="{ path: page(r.source), query: { domain: r.domain, period: r.alertTime.slice(0, 13) + ':00', reportType: 'hour' } }">{{ r.domain }}</router-link></td>
             <td>{{ r.ruleName }}</td>
             <td>{{ r.source }}</td>
             <td class="num">{{ fixed(r.alertValue) }}</td>
@@ -60,6 +78,12 @@ const shown = computed(() => (records.value || []).filter(r => !level.value || r
           </tr>
         </tbody>
       </table>
+    </div>
+    <div v-if="!error" class="charts wide related">
+      <div v-for="(rows, g) in related" :key="g">
+        <h3>{{ titles[g] || g }}</h3>
+        <DataTable :columns="[{ key: 'name', label: '名称' }, g === 'dependencies' ? { key: 'failCount', label: '失败', format: 'int' } : { key: 'count', label: '次数', format: 'int' }]" :rows="rows" logview />
+      </div>
     </div>
   </section>
 </template>

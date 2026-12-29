@@ -26,6 +26,9 @@ const error = ref('')
 const params = ref<Record<string, string>>({})
 const picked = ref<Row | null>(null)
 const version = ref(0)
+const word = ref('')
+const group = ref('')
+const caller = ref<Row | null>(null)
 const bar = ref<InstanceType<typeof ScopeBar>>()
 const route = useRoute()
 
@@ -47,13 +50,14 @@ async function load(p: Record<string, string>) {
   error.value = ''
   params.value = p
   picked.value = null
+  caller.value = null
   if (!p.domain && props.kind !== 'storage') {
     data.value = { items: [], hits: [], operations: [] }
     return
   }
   try {
     const [result, graph] = await Promise.all([
-      apiGet<Row>(query(urls[props.kind], props.kind === 'storage' ? { ...p, type: category.value } : p)),
+      apiGet<Row>(query(urls[props.kind], props.kind === 'storage' ? { ...p, type: category.value, keyword: group.value } : p)),
       props.kind === 'dependency' ? apiGet<typeof topo.value>(query('/api/topology', p)) : Promise.resolve(topo.value)
     ])
     data.value = result
@@ -66,14 +70,14 @@ async function load(p: Record<string, string>) {
 
 const crossLevels = [{ id: 'target', label: '按项目' }, { id: 'host', label: '按机器' }, { id: 'name', label: '按方法' }]
 function cross(direction: string): { columns: Column[]; rows: Row[] } {
-  const keys = level.value === 'host' ? ['target', 'local', 'host'] : level.value === 'name' ? ['target', 'name'] : ['target']
+  const keys = word.value ? ['target', 'host', 'name'] : level.value === 'host' ? ['target', 'local', 'host'] : level.value === 'name' ? ['target', 'name'] : ['target']
   const names: Record<string, Column> = {
     target: { key: 'target', label: direction === 'call' ? '服务端应用' : '客户端应用', link: '/cross' },
     local: { key: 'local', label: '本机' },
     host: { key: 'host', label: '对端机器' },
     name: { key: 'name', label: '方法' }
   }
-  return { columns: [...keys.map(k => names[k]), ...callStats], rows: rollup((data.value?.items || []).filter((i: Row) => i.type === direction), keys) }
+  return { columns: [...keys.map(k => names[k]), ...callStats], rows: rollup((data.value?.items || []).filter((i: Row) => i.type === direction && `${i.name} ${i.host} ${i.local} ${i.target}`.toLowerCase().includes(word.value.toLowerCase())), keys) }
 }
 
 const depColumns = (label: string): Column[] => [{ key: 'peer', label }, { key: 'type', label: '类型' }, ...callStats, { key: 'line95', label: '95Line(ms)', format: 'int' }]
@@ -102,8 +106,16 @@ const matrix = computed(() => {
   }).sort((a, b) => b.count - a.count)
 })
 
-const storeColumns: Column[] = [{ key: 'id', label: 'ID' }, ...callStats, { key: 'line95', label: '95Line(ms)', format: 'int' }, { key: 'line99', label: '99Line(ms)', format: 'int' }]
-const detailColumns: Column[] = [{ key: 'target', label: 'ID' }, { key: 'local', label: '调用方', link: '/transaction' }, { key: 'host', label: '机器' }, { key: 'name', label: '操作' }, ...callStats]
+const slowColumn = computed<Column>(() => ({ key: 'longCount', label: `≥${data.value?.longMs}ms`, format: 'int' }))
+const storeColumns = computed<Column[]>(() => {
+  const named = (data.value?.summary || []).some((s: Row) => s.title || s.group)
+  return [
+    { key: 'id', label: 'ID' }, ...(named ? [{ key: 'title', label: '名称', href: 'link' }, { key: 'group', label: '分组' }] : []), ...callStats,
+    { key: 'line95', label: '95Line(ms)', format: 'int' }, { key: 'line99', label: '99Line(ms)', format: 'int' }, slowColumn.value,
+    { key: 'warningAlerts', label: 'Warning', format: 'int', alert: true }, { key: 'errorAlerts', label: 'Error', format: 'int', alert: true }
+  ]
+})
+const detailColumns = computed<Column[]>(() => [{ key: 'target', label: 'ID' }, { key: 'local', label: '调用方', link: '/transaction' }, { key: 'host', label: '机器' }, { key: 'name', label: '操作' }, ...callStats, slowColumn.value])
 const details = computed(() => (data.value?.items || []).filter((i: Row) => !picked.value || i.target === picked.value.id))
 const hitColumns: Column[] = [{ key: 'type', label: 'Type' }, { key: 'name', label: 'Key' }, { key: 'hit', label: 'Hit', format: 'int' }, { key: 'miss', label: 'Miss', format: 'int' }, { key: 'hitPercent', label: '命中率', format: 'pct' }]
 </script>
@@ -116,9 +128,14 @@ const hitColumns: Column[] = [{ key: 'type', label: 'Type' }, { key: 'name', lab
         <p class="muted">{{ heads[kind][1] }}</p>
       </div>
       <div v-if="kind === 'cross'" class="segmented"><button v-for="l in crossLevels" :key="l.id" :class="{ on: level === l.id }" @click="level = l.id">{{ l.label }}</button></div>
-      <div v-if="kind === 'storage'" class="segmented"><button v-for="s in storages" :key="s.id" :class="{ on: category === s.id }" @click="category = s.id; load(params)">{{ s.label }}</button></div>
+      <div v-if="kind === 'storage'" class="segmented"><button v-for="s in storages" :key="s.id" :class="{ on: category === s.id }" @click="category = s.id; group = ''; load(params)">{{ s.label }}</button></div>
     </div>
-    <ScopeBar ref="bar" :global="kind === 'storage'" global-label="全部应用" @load="load" @error="e => (error = e)" />
+    <ScopeBar ref="bar" :global="kind === 'storage'" global-label="全部应用" @load="load" @error="e => (error = e)">
+      <label v-if="kind === 'cross'" class="field">方法或机器<input v-model="word" placeholder="按方法、机器、应用查找" /></label>
+      <label v-if="kind === 'storage' && data?.groups?.length" class="field">分组
+        <select v-model="group" @change="load(params)"><option value="">全部</option><option v-for="g in data.groups" :key="g" :value="g">{{ g }}</option></select>
+      </label>
+    </ScopeBar>
     <p v-if="error" class="banner error">{{ error }}</p>
     <template v-else-if="data">
       <template v-if="kind === 'cross'">
@@ -141,10 +158,12 @@ const hitColumns: Column[] = [{ key: 'type', label: 'Type' }, { key: 'name', lab
       </template>
       <DataTable v-else-if="kind === 'matrix'" :columns="matrixColumns" :rows="matrix" logview empty="当前条件下没有Matrix数据" />
       <template v-else-if="kind === 'storage'">
-        <DataTable :columns="storeColumns" :rows="data.summary" pickable @pick="r => (picked = r)" />
+        <DataTable :columns="storeColumns" :rows="data.summary" pickable @pick="r => { picked = r; caller = null }" />
         <template v-if="data.summary.length">
           <h3>调用明细 {{ picked?.id || '' }} <a v-if="picked" href="#" @click.prevent="picked = null">显示全部</a></h3>
-          <DataTable :columns="detailColumns" :rows="details" logview />
+          <TrendPanel v-if="caller" report="storage" :domain="caller.local" :type="category" :name="params.reportType ? caller.target : `${caller.target};${caller.host};${caller.name}`" :title="`${caller.local} → ${caller.target}${params.reportType ? '' : ' ' + caller.name}`" failures duration />
+          <p v-else class="muted">点击明细里的机器或操作查看调用趋势。</p>
+          <DataTable :columns="detailColumns" :rows="details" logview pickable @pick="r => (caller = r)" />
         </template>
       </template>
       <template v-else>

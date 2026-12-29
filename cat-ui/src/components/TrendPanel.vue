@@ -4,7 +4,7 @@ import { apiGet, errorText, query } from '../api'
 import { bucketLabel, scope, type Point, type Trend } from '../scope'
 import Chart from './Chart.vue'
 
-const props = defineProps<{ report: string; domain: string; type?: string; name?: string; title: string; duration?: boolean; failures?: boolean }>()
+const props = defineProps<{ report: string; domain: string; type?: string; name?: string; title: string; duration?: boolean; failures?: boolean; ip?: string }>()
 const data = ref<Trend | null>(null)
 const compare = ref('')
 const error = ref('')
@@ -13,12 +13,12 @@ async function load() {
   error.value = ''
   try {
     const reportType = scope.reportType === 'hour' ? '' : scope.reportType
-    data.value = await apiGet<Trend>(query('/api/trend', { report: props.report, domain: props.domain, period: scope.period, reportType, type: props.type, name: props.name, compare: reportType ? '' : compare.value }))
+    data.value = await apiGet<Trend>(query('/api/trend', { report: props.report, domain: props.domain, period: scope.period, reportType, type: props.type, name: props.name, ip: props.ip, compare: reportType ? '' : compare.value }))
   } catch (e) {
     error.value = errorText(e)
   }
 }
-watch(() => [props.report, props.domain, props.type, props.name, scope.period, scope.reportType, compare.value], load, { immediate: true })
+watch(() => [props.report, props.domain, props.type, props.name, props.ip, scope.period, scope.reportType, compare.value], load, { immediate: true })
 
 const labels = computed(() => (data.value?.buckets || []).map(bucketLabel))
 const series = (points: Record<string, Point> | undefined, f: (p: Point) => number) => (data.value?.buckets || []).map(b => (points?.[b] ? f(points[b]) : null))
@@ -39,7 +39,7 @@ const empty = computed(() => data.value && Object.keys(data.value.trend?.points 
   <div class="panel">
     <div class="panel-head">
       <strong>{{ title }}</strong>
-      <select v-if="scope.reportType === 'hour' && report !== 'storage' && report !== 'cross' && report !== 'matrix'" v-model="compare">
+      <select v-if="scope.reportType === 'hour' && report !== 'cross' && report !== 'matrix'" v-model="compare">
         <option value="">不对比</option>
         <option value="1">对比昨天</option>
         <option value="7">对比上周</option>

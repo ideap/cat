@@ -10,10 +10,12 @@ const trend = ref<Trend>({ buckets: [] })
 const error = ref('')
 const ip = ref('')
 const params = ref<Record<string, string>>({})
+const display = ref<Record<string, Row>>({})
+const only = ref('')
 
 async function loadLine() {
   trend.value = { buckets: [] }
-  if (params.value.reportType || !ip.value) {
+  if (!ip.value) {
     return
   }
   try {
@@ -31,7 +33,9 @@ async function load(p: Record<string, string>) {
     return
   }
   try {
-    items.value = (await apiGet<{ items: Row[] }>(query('/api/reports/heartbeat', p))).items
+    const [report, ops] = await Promise.all([apiGet<{ items: Row[] }>(query('/api/reports/heartbeat', p)), apiGet<Row>('/api/ops').catch(() => ({ heartbeatDisplay: [] }) as Row)])
+    items.value = report.items
+    display.value = Object.fromEntries(ops.heartbeatDisplay.map((d: Row) => [d.metric, d]))
     if (!items.value.some(i => i.ip === ip.value)) {
       ip.value = items.value[0]?.ip || ''
     }
@@ -45,12 +49,25 @@ const current = computed(() => items.value?.find(i => i.ip === ip.value))
 const labels = computed(() => trend.value.buckets.map(bucketLabel))
 const groups = computed(() => {
   const out = new Map<string, { name: string; values: (number | null)[] }[]>()
-  for (const s of trend.value.series || []) {
+  const ordered = [...(trend.value.series || [])].sort((a, b) => (display.value[a.name!]?.order ?? 0) - (display.value[b.name!]?.order ?? 0))
+  for (const s of ordered) {
+    const rule = display.value[s.name!]
+    if (rule?.hidden) continue
     const parts = (s.name || '').split('.')
     const take = parts.length > 2 && ['jvm', 'cat', 'system'].includes(parts[0]) ? 2 : 1
     const group = parts.slice(0, take).join('.')
     const list = out.get(group) || []
-    list.push({ name: parts.slice(take).join('.') || group, values: trend.value.buckets.map(b => s.points?.[b]?.[2] ?? null) })
+    let values = trend.value.buckets.map(b => (s.points?.[b] ? s.points[b][2] / (rule?.scale || 1) : null))
+    if (rule?.delta && !params.value.reportType) {
+      let last: number | null = null
+      values = values.map(v => {
+        if (v === null) return null
+        const step = last === null ? null : v >= last ? v - last : v
+        last = v
+        return step
+      })
+    }
+    list.push({ name: (rule?.title || parts.slice(take).join('.') || group) + (rule?.unit ? `(${rule.unit})` : ''), values })
     out.set(group, list)
   }
   return [...out.entries()]
@@ -62,13 +79,19 @@ const groups = computed(() => {
     <div class="page-head">
       <div>
         <h2>Heartbeat</h2>
-        <p class="muted">机器与进程状态。历史模式保留每台机器最后一次心跳</p>
+        <p class="muted">机器与进程状态。历史模式显示每个时段的平均值</p>
       </div>
     </div>
     <ScopeBar @load="load" @error="e => (error = e)">
       <label v-if="items?.length" class="field">机器
         <select v-model="ip" @change="loadLine">
           <option v-for="i in items" :key="i.ip" :value="i.ip">{{ i.ip }}</option>
+        </select>
+      </label>
+      <label v-if="groups.length" class="field">指标分组
+        <select v-model="only">
+          <option value="">全部</option>
+          <option v-for="[g] in groups" :key="g" :value="g">{{ g }}</option>
         </select>
       </label>
     </ScopeBar>
@@ -80,7 +103,7 @@ const groups = computed(() => {
         <summary>原始心跳内容</summary>
         <pre>{{ current.data }}</pre>
       </details>
-      <div v-for="[group, lines] in groups" :key="group">
+      <div v-for="[group, lines] in groups.filter(([g]) => !only || g === only || !groups.some(([x]) => x === only))" :key="group">
         <h3>{{ group }}</h3>
         <div class="charts wide">
           <Chart v-for="l in lines" :key="l.name" :title="l.name" :labels="labels" :values="l.values" gap color="#7c3aed" />

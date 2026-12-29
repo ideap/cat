@@ -3,11 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiGet, apiPost, errorText } from './api'
 import { groupOf, sidebar, topnav } from './nav'
+import { session } from './scope'
 
 const route = useRoute()
 const current = computed(() => groupOf(route.path))
 const inReports = computed(() => !current.value || sidebar.includes(current.value))
-const session = ref<{ enabled: boolean; user: string | null }>({ enabled: false, user: null })
 const asking = ref(false)
 const user = ref('')
 const password = ref('')
@@ -15,7 +15,7 @@ const loginError = ref('')
 const generation = ref(0)
 
 async function check() {
-  session.value = await apiGet<typeof session.value>('/api/session').catch(() => session.value)
+  Object.assign(session, await apiGet<typeof session>('/api/session').catch(() => ({})))
 }
 
 async function login() {
@@ -48,7 +48,7 @@ onMounted(check)
       <router-link v-for="g in topnav" :key="g.label" :to="g.pages[0].path" :class="{ on: current === g }">{{ g.label }}</router-link>
     </nav>
     <div v-if="session.enabled" class="account">
-      <template v-if="session.user">{{ session.user }} <button class="plain" @click="logout">退出</button></template>
+      <template v-if="session.user">{{ session.user }}（级别 {{ session.role }}） <button class="plain" @click="logout">退出</button></template>
       <button v-else @click="asking = !asking">登录</button>
       <form v-if="asking" class="login" @submit.prevent="login">
         <input v-model="user" placeholder="用户名" autocomplete="username" />

@@ -6,6 +6,7 @@ export interface Column {
   format?: 'int' | 'num' | 'pct'
   alert?: boolean
   link?: string
+  href?: string
   map?: Record<string, string>
 }
 
@@ -34,3 +35,15 @@ export function rollup(rows: Row[], keys: string[]): Row[] {
   return [...out.values()].sort((a, b) => b.count - a.count)
 }
 
+
+export interface Field {
+  key: string
+  label: string
+  type?: 'num' | 'opt' | 'bool' | 'list' | 'nums' | 'password'
+  options?: Record<string, string>
+  hint?: string
+  init?: any
+}
+
+export const opts = (...values: string[]) => Object.fromEntries(values.map(v => [v, v]))
+export const split = (s: string) => s.split(/[,，\s]+/).filter(Boolean)

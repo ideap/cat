@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { apiGet, apiPost, apiPut, errorText } from '../api'
-import type { Row } from '../scope'
+import { can, type Row } from '../scope'
 
 const form = reactive({
   advertiseIp: '',
@@ -37,6 +37,7 @@ onMounted(load)
 
 const ops = ref<Row | null>(null)
 const blocked = ref('')
+const ignored = ref('')
 const groups = ref<{ domain: string; name: string; ips: string }[]>([])
 const opsNote = ref({ text: '', ok: true })
 const rebuild = reactive({ period: '', reportType: 'day', domain: '' })
@@ -47,6 +48,7 @@ function fill(data: Row) {
   data.projects = data.projects.map((p: Row) => ({ ...p, nodeText: p.nodes.join(','), sample: p.sample ?? '' }))
   ops.value = data
   blocked.value = data.blockedDomains.join('\n')
+  ignored.value = data.ignoredDomains.join('\n')
   groups.value = Object.entries<Record<string, string[]>>(data.domainGroups).flatMap(([domain, g]) => Object.entries(g).map(([name, ips]) => ({ domain, name, ips: ips.join(',') })))
 }
 
@@ -70,7 +72,7 @@ function saveOps() {
   }
   const projects = ops.value!.projects.map(({ nodeText, ...p }: Row) => ({ ...p, nodes: split(nodeText), sample: p.sample === '' ? null : Number(p.sample) }))
   act(opsNote, async () => {
-    fill(await apiPut('/api/ops', { ...ops.value, projects, blockedDomains: split(blocked.value), domainGroups }))
+    fill(await apiPut('/api/ops', { ...ops.value, projects, blockedDomains: split(blocked.value), ignoredDomains: split(ignored.value), domainGroups }))
     return '已保存'
   })
 }
@@ -102,7 +104,7 @@ const rebuildNow = () => act(rebuildNote, async () => `已重建 ${(await apiPos
       </label>
     </div>
     <div class="form-actions">
-      <button @click="save">保存</button>
+      <button :disabled="!can('config:runtime:update')" @click="save">保存</button>
     </div>
     <p v-if="message" class="banner ok">{{ message }}</p>
     <p v-if="error" class="banner error">{{ error }}</p>
@@ -134,11 +136,12 @@ const rebuildNow = () => act(rebuildNote, async () => `已重建 ${(await apiPos
       <button class="plain" @click="groups.push({ domain: '', name: '', ips: '' })">新增分组</button>
       <h3>过滤与拓扑</h3>
       <div class="form-grid">
-        <label class="field full">不接收消息的应用（每行一个）<textarea v-model="blocked" rows="3" /></label>
+        <label class="field">不接收消息的应用（每行一个）<textarea v-model="blocked" rows="3" /></label>
+        <label class="field">不进入全站大盘和统计的应用<textarea v-model="ignored" rows="3" /></label>
         <label class="field">拓扑警告阈值（失败率 %）<input v-model.number="ops.topology.warningPercent" type="number" /></label>
         <label class="field">拓扑错误阈值（失败率 %）<input v-model.number="ops.topology.errorPercent" type="number" /></label>
       </div>
-      <div class="form-actions"><button @click="saveOps">保存应用配置</button></div>
+      <div class="form-actions"><button :disabled="!can('config:ops:update')" @click="saveOps">保存应用配置</button></div>
     </template>
     <p v-if="opsNote.text" class="banner note" :class="opsNote.ok ? 'ok' : 'error'">{{ opsNote.text }}</p>
   </section>
@@ -148,7 +151,7 @@ const rebuildNow = () => act(rebuildNote, async () => `已重建 ${(await apiPos
       <label class="field">周期<select v-model="rebuild.reportType"><option value="day">天</option><option value="week">周</option><option value="month">月</option></select></label>
       <label class="field">所在日期<input v-model="rebuild.period" type="date" /></label>
       <label class="field">应用<input v-model="rebuild.domain" placeholder="全部" /></label>
-      <button :disabled="!rebuild.period" @click="rebuildNow">重建</button>
+      <button :disabled="!rebuild.period || !can('report:history:update')" @click="rebuildNow">重建</button>
     </div>
     <p v-if="rebuildNote.text" class="banner" :class="rebuildNote.ok ? 'ok' : 'error'">{{ rebuildNote.text }}</p>
   </section>

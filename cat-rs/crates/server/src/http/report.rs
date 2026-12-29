@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use super::response::{ApiError, ApiResult, success};
 use crate::app::AppState;
 use crate::report::aggregator::HourState;
-use crate::report::extended::{Point, add_point};
+use crate::report::extended::{Point, add_point, is_exception};
 use crate::report::history::{Span, trend_key};
 use crate::report::model::{NamedStat, ReportKind};
 use crate::time::{hour_of, now_ms, parse_period, period_text};
@@ -128,13 +128,38 @@ pub struct TrendQuery {
     pub ip: Option<String>,
 }
 
+/// 历史曲线由各类问题的原有趋势键合成。
+fn issue_trend(m: &crate::report::history::Merged, kind: &str, name: &str) -> Value {
+    let mut points: std::collections::BTreeMap<&String, Point> = Default::default();
+    for (t, n, line) in m.trends() {
+        let hit = if t == "failure" {
+            n.strip_prefix(kind).and_then(|r| r.strip_prefix(':')).is_some_and(|r| name == "*" || r == name)
+        } else if t.starts_with("long-") {
+            t == kind && n == name
+        } else {
+            (t == kind || (kind == "error" && is_exception(t))) && (name == "*" || n.split_once(':').is_some_and(|(_, r)| r == name))
+        };
+        if hit {
+            line.iter().for_each(|(b, p)| add_point(points.entry(b).or_default(), *p, false));
+        }
+    }
+    serde_json::json!({ "buckets": m.buckets(), "trend": { "gauge": false, "points": points } })
+}
+
 /// 小时内的分钟曲线：`(是否 gauge, 60 个点)`。
 pub fn hourly_points(state: &HourState, report: &str, kind: Option<&str>, name: Option<&str>) -> (bool, Vec<Option<[f64; 3]>>) {
     let mut out = vec![None; 60];
     let mut gauge_any = false;
     let named = matches!(report, "transaction" | "event");
     for ((group, t, n), (gauge, points)) in &state.extra.series {
-        let hit = if report == "problem" && name == Some("*") {
+        let hit = if report == "issue" {
+            // 原版口径：error 合并各类异常，事务类型对应它的失败。
+            group == "problem"
+                && kind.is_some_and(|k| k == t || (k == "error" && is_exception(t)) || (t == "failure" && !k.starts_with("long-") && !matches!(k, "error" | "heartbeat")))
+                && name.is_none_or(|k| k == "*" || k == n)
+        } else if report == "storage" && name.is_some_and(|w| !w.contains(';')) {
+            group == "storage" && kind.is_none_or(|k| k == t) && n.split(';').next() == name
+        } else if report == "problem" && name == Some("*") {
             group == "problem" && kind.is_none_or(|k| k == t)
         } else if report == "problem" && kind.is_some() {
             // 问题的 name 形如 `类型:名称`，分钟曲线只按名称记录。
@@ -195,7 +220,9 @@ fn average(past: &Past, report: &str, kind: Option<&str>, name: Option<&str>) ->
 /// 曲线。小时模式按分钟，历史模式按小时或天。
 pub async fn trend(State(app): State<AppState>, query: Result<Query<TrendQuery>, QueryRejection>) -> ApiResult<Value> {
     let Query(q) = query?;
-    let kind = ReportKind::parse(&q.report).filter(|k| k.has_history() && *k != ReportKind::State).ok_or_else(|| ApiError::bad_request("report 不支持"))?;
+    let kind = ReportKind::parse(if q.report == "issue" { "problem" } else { &q.report })
+        .filter(|k| k.has_history() && *k != ReportKind::State)
+        .ok_or_else(|| ApiError::bad_request("report 不支持"))?;
     let (span, from, to) = range(&app, q.period.as_deref(), q.report_type.as_deref())?;
     let db = |e: anyhow::Error| ApiError::database(&e);
     let only = machines(&app, &q.domain, q.ip.as_deref()).filter(|_| matches!(kind, ReportKind::Transaction | ReportKind::Event | ReportKind::Problem));
@@ -207,6 +234,9 @@ pub async fn trend(State(app): State<AppState>, query: Result<Query<TrendQuery>,
         .map_err(db)?;
         if kind == ReportKind::Heartbeat && q.name.is_none() {
             return success(merged.heartbeat(q.kind.as_deref()));
+        }
+        if q.report == "issue" {
+            return success(issue_trend(&merged, q.kind.as_deref().unwrap_or_default(), q.name.as_deref().unwrap_or("*")));
         }
         let key = q.kind.as_deref().map(|t| trend_key(t, q.name.as_deref().unwrap_or("*")));
         return success(merged.trend(kind, key.as_deref()));

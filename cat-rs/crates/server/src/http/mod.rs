@@ -38,7 +38,7 @@ const MAX_CONFIG_BYTES: usize = 64 * 1024;
 const MAX_UPLOAD_BYTES: usize = 1024 * 1024;
 const DRAIN: Duration = Duration::from_millis(500);
 /// 控制台的前端路由，都返回 `index.html`。
-const PAGES: [&str; 22] = [
+const PAGES: [&str; 24] = [
     "/transaction",
     "/event",
     "/problem",
@@ -61,6 +61,8 @@ const PAGES: [&str; 22] = [
     "/trace",
     "/alert",
     "/alert-rules",
+    "/policies",
+    "/access",
 ];
 
 pub struct Route {

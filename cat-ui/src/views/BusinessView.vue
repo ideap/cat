@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiGet, errorText, query } from '../api'
+import { apiGet, errorText, fixed, query } from '../api'
 import ScopeBar from '../components/ScopeBar.vue'
 import Chart from '../components/Chart.vue'
 import DataTable from '../components/DataTable.vue'
@@ -22,19 +22,26 @@ const error = ref('')
 const keyword = ref('')
 const compare = ref('')
 const params = ref<Record<string, string>>({})
+const board = ref('')
+const boards = ref<string[]>([])
+const defined = ref<{ buckets: string[]; series: Row[] }>({ buckets: [], series: [] })
 
 async function load(p: Record<string, string>) {
   error.value = ''
   params.value = p
-  if (!p.domain) {
+  if (!p.domain && !board.value) {
     items.value = []
     return
   }
   try {
-    const [report, lines] = await Promise.all([
+    const [report, lines, own, ops] = await Promise.all([
       apiGet<{ items: Row[] }>(query('/api/reports/business', p)),
-      apiGet<Trend>(query('/api/trend', { ...p, report: 'business', compare: p.reportType ? '' : compare.value }))
+      apiGet<Trend>(query('/api/trend', { ...p, report: 'business', compare: p.reportType ? '' : compare.value })),
+      apiGet<typeof defined.value>(query('/api/business', { ...p, dashboard: board.value })),
+      apiGet<Row>('/api/ops').catch(() => ({ dashboards: {} }) as Row)
     ])
+    defined.value = own
+    boards.value = Object.keys(ops.dashboards)
     items.value = report.items.map(i => ({ ...i, tagText: i.tags || '-' }))
     trend.value = lines
   } catch (e) {
@@ -65,6 +72,12 @@ const charts = computed(() =>
       </div>
     </div>
     <ScopeBar @load="load" @error="e => (error = e)">
+      <label v-if="boards.length" class="field">看板
+        <select v-model="board" @change="load(params)">
+          <option value="">本应用</option>
+          <option v-for="b in boards" :key="b" :value="b">{{ b }}</option>
+        </select>
+      </label>
       <label class="field">筛选
         <input v-model="keyword" placeholder="指标或标签" />
       </label>
@@ -73,13 +86,20 @@ const charts = computed(() =>
           <option value="">不对比</option>
           <option value="1">昨天</option>
           <option value="7">上周</option>
-          <option value="baseline">基线（前 7 天平均）</option>
+          <option value="baseline">基线</option>
         </select>
       </label>
     </ScopeBar>
     <p v-if="error" class="banner error">{{ error }}</p>
-    <div v-else-if="items && items.length === 0" class="empty">当前条件下没有业务指标</div>
-    <template v-else-if="items">
+    <template v-else-if="defined.series.length">
+      <h3>{{ board ? `看板 ${board}` : '已配置指标' }}</h3>
+      <div class="charts wide">
+        <Chart v-for="(s, i) in defined.series" :key="`${s.domain}|${s.id}`" :title="`${board ? s.domain + ' · ' : ''}${s.title} ${fixed(s.total)}${s.unit}`" :labels="defined.buckets.map(bucketLabel)" :values="defined.buckets.map(b => s.points[b] ?? null)" :gap="s.custom || s.show === 'avg'" :color="colors[(i + 2) % colors.length]" />
+      </div>
+      <h3 v-if="!board">原始上报</h3>
+    </template>
+    <div v-if="!error && !board && items && items.length === 0" class="empty">当前条件下没有业务指标</div>
+    <template v-else-if="!error && !board && items">
       <div class="charts wide">
         <Chart v-for="(c, i) in charts" :key="c.key" :title="c.title" :labels="labels" :values="c.values" :compare="c.compare" :gap="c.gap" :color="colors[i % colors.length]" />
       </div>

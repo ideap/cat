@@ -339,7 +339,42 @@ details.raw pre { white-space: pre-wrap; word-break: break-all; }
 .form-grid .full { grid-column: 1 / -1; }
 .form-actions + .banner { margin-top: 14px; }
 
+.facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-bottom: 12px; }
+.facts div { display: flex; flex-direction: column; }
+.facts span { color: var(--muted); font-size: 12px; }
+.bar { display: grid; grid-template-columns: 60px 1fr 110px; gap: 8px; align-items: center; font-size: 12px; line-height: 20px; }
+.bar i { display: block; height: 10px; min-width: 2px; background: #5aa2e8; border-radius: 2px; }
+.bar b { font-weight: 400; text-align: right; }
+.scroll { max-height: 320px; overflow: auto; }
+.detail h3, .charts h3 { margin-top: 14px; }
+.slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.slots a { display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 2px 4px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 12px; color: var(--ink); background: #fff; }
+.slots a b { color: var(--danger); }
+.slots a.on { border-color: var(--accent); background: #e8f1fb; }
+.hosts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.cells { display: grid; gap: 8px; }
+.cell { padding: 8px; border-radius: 6px; color: #fff; background: #12a150; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell.warning { background: #e08a00; }
+.cell.error { background: #d92d20; }
+.cell small { display: block; opacity: 0.85; }
+.editor { margin-bottom: 10px; }
+.editor .table-wrap { margin: 6px 0 8px; }
+table.edit select { width: 100%; min-width: 84px; }
+table.edit input.long { min-width: 300px; }
+.charts table.report { min-width: 0 !important; }
+.detail > .charts > :not(.chart) { margin-bottom: 16px; }
+table.edit input { min-width: 70px; }
+.rule input[type=checkbox], table.edit input[type=checkbox] { width: auto; min-width: 0; }
+details.more { margin: 10px 0 0; }
+details.more > .rule { margin: 10px 0; }
+h4 { margin: 14px 0 6px; font-size: 13px; }
+.alt { margin-bottom: 10px; }
+.charts.wide > div, .related > div { min-width: 0; }
+.charts.split { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.segmented.gaps { margin-bottom: 16px; }
+
 @media (max-width: 860px) {
+  .cells { grid-template-columns: 1fr 1fr !important; }
   .layout { grid-template-columns: 1fr; align-content: start; }
   .nav {
     flex-direction: row;

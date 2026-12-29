@@ -27,7 +27,8 @@ export const spans = [
   { id: 'hour', label: '小时' },
   { id: 'day', label: '天' },
   { id: 'week', label: '周' },
-  { id: 'month', label: '月' }
+  { id: 'month', label: '月' },
+  { id: 'custom', label: '自定义' }
 ]
 
 function toDate(period: string): Date {
@@ -58,5 +59,13 @@ export function bucketLabel(bucket: string): string {
   if (!bucket.includes('T')) {
     return `${bucket.padStart(2, '0')}分`
   }
+  if (scope.reportType.startsWith('custom') && customHours(scope.period, scope.reportType) <= 48) return `${bucket.slice(8, 10)}日${bucket.slice(11, 13)}时`
   return scope.reportType === 'day' ? `${bucket.slice(11, 13)}时` : bucket.slice(5, 10)
 }
+
+/** 自定义范围在 reportType 里写作 `custom_终点`，终点不含在内。 */
+export const customEnd = (reportType: string) => (reportType.startsWith('custom_') ? reportType.slice(7) : '')
+export const customHours = (from: string, reportType: string) => Math.round((toDate(customEnd(reportType)).getTime() - toDate(from).getTime()) / 3600000)
+
+export const session = reactive({ enabled: false, user: null as string | null, role: null as number | null, denied: [] as string[] })
+export const can = (code: string) => !session.denied.includes(code)

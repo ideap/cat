@@ -12,6 +12,9 @@ import TraceView from './views/TraceView.vue'
 import AlertView from './views/AlertView.vue'
 import AlertRulesView from './views/AlertRulesView.vue'
 import ConfigView from './views/ConfigView.vue'
+import ProblemView from './views/ProblemView.vue'
+import PolicyView from './views/PolicyView.vue'
+import AccessView from './views/AccessView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -20,7 +23,7 @@ const router = createRouter({
     { path: '/dashboard', redirect: to => ({ path: '/', query: to.query }) },
     { path: '/transaction', component: ReportView, props: { kind: 'transaction', title: 'Transaction' } },
     { path: '/event', component: ReportView, props: { kind: 'event', title: 'Event' } },
-    { path: '/problem', component: ReportView, props: { kind: 'problem', title: 'Problem' } },
+    { path: '/problem', component: ProblemView },
     { path: '/heartbeat', component: HeartbeatView },
     { path: '/cross', component: LinkView, props: { kind: 'cross' } },
     { path: '/dependency', component: LinkView, props: { kind: 'dependency' } },
@@ -38,7 +41,9 @@ const router = createRouter({
     { path: '/trace', component: TraceView },
     { path: '/alert', component: AlertView },
     { path: '/alert-rules', component: AlertRulesView },
-    { path: '/config', component: ConfigView }
+    { path: '/config', component: ConfigView },
+    { path: '/policies', component: PolicyView },
+    { path: '/access', component: AccessView }
   ]
 })
 

@@ -23,7 +23,7 @@ export const sidebar: Group[] = [
 export const topnav: Group[] = [
   { label: 'Logview', pages: [{ path: '/logview', label: 'Logview' }, { path: '/trace', label: '调用链' }] },
   { label: '告警', pages: [{ path: '/alert', label: '告警记录' }, { path: '/alert-rules', label: '告警规则' }] },
-  { label: '配置', pages: [{ path: '/config', label: '配置' }] }
+  { label: '配置', pages: [{ path: '/config', label: '配置' }, { path: '/policies', label: '报表与路由策略' }, { path: '/access', label: '用户与权限' }] }
 ]
 
 export function groupOf(path: string): Group | undefined {

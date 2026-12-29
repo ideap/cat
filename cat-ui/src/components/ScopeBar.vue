@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiGet, errorText, query } from '../api'
-import { scope, shift, spans } from '../scope'
+import { customEnd, customHours, scope, shift, spans } from '../scope'
 
 const props = defineProps<{ global?: boolean; globalLabel?: string; hourOnly?: boolean }>()
 const emit = defineEmits<{ (e: 'load', params: Record<string, string>): void; (e: 'error', message: string): void }>()
@@ -47,14 +47,35 @@ async function load() {
   }
 }
 
+const end = computed(() => customEnd(mode.value))
+
 function setMode(id: string) {
-  scope.reportType = id
+  if (id === 'custom') {
+    if (!scope.period) return
+    // 默认看最近 24 小时，含当前小时。
+    scope.reportType = `custom_${shift(scope.period, 'hour', 1)}`
+    scope.period = shift(scope.period, 'hour', -23)
+    scope.follow = false
+  } else {
+    scope.reportType = id
+  }
   load()
 }
 
 function move(step: number) {
-  scope.period = shift(scope.period, mode.value, step)
+  const by = end.value ? customHours(scope.period, mode.value) * step : step
+  if (end.value) scope.reportType = `custom_${shift(end.value, 'hour', by)}`
+  scope.period = shift(scope.period, end.value ? 'hour' : mode.value, by)
   scope.follow = false
+  load()
+}
+
+function setEdge(event: Event, last: boolean) {
+  const value = (event.target as HTMLInputElement).value
+  if (!value) return
+  const hour = `${value.slice(0, 13)}:00`
+  if (last) scope.reportType = `custom_${hour}`
+  else scope.period = hour
   load()
 }
 
@@ -86,10 +107,18 @@ defineExpose({ load })
     </label>
     <div v-if="!hourOnly" class="field-group"><span>周期</span>
       <div class="segmented">
-        <button v-for="s in spans" :key="s.id" :class="{ on: mode === s.id }" @click="setMode(s.id)">{{ s.label }}</button>
+        <button v-for="s in spans" :key="s.id" :class="{ on: mode === s.id || (s.id === 'custom' && !!end) }" @click="setMode(s.id)">{{ s.label }}</button>
       </div>
     </div>
-    <div class="field-group"><span>{{ mode === 'hour' ? '小时' : '所在日期' }}</span>
+    <div v-if="end" class="field-group"><span>起止时间（不含结束时刻）</span>
+      <div class="stepper">
+        <button class="plain" title="上一周期" @click="move(-1)">‹</button>
+        <input type="datetime-local" aria-label="开始时间" :value="scope.period" @change="setEdge($event, false)" />
+        <input type="datetime-local" aria-label="结束时间" :value="end" @change="setEdge($event, true)" />
+        <button class="plain" title="下一周期" @click="move(1)">›</button>
+      </div>
+    </div>
+    <div v-else class="field-group"><span>{{ mode === 'hour' ? '小时' : '所在日期' }}</span>
       <div class="stepper">
         <button class="plain" title="上一周期" @click="move(-1)">‹</button>
         <input v-model="scope.period" size="16" @change="scope.follow = false" @keyup.enter="scope.follow = false; load()" />

@@ -47,7 +47,8 @@ function show(c: Column, row: Row) {
         <tr v-for="(row, i) in sorted" :key="i">
           <td v-for="(c, j) in columns" :key="c.key" :class="{ num: numeric(c), fail: c.alert && Number(row[c.key]) > 0 }">
             <span v-if="row.health && j === 0" class="dot" :class="row.health" />
-            <router-link v-if="c.link" :to="{ path: c.link, query: { domain: row[c.key] } }">{{ show(c, row) }}</router-link>
+            <a v-if="c.href && row[c.href]" :href="row[c.href]" target="_blank" rel="noopener">{{ show(c, row) }}</a>
+            <router-link v-else-if="c.link" :to="{ path: c.link, query: { domain: row[c.key] } }">{{ show(c, row) }}</router-link>
             <a v-else-if="pickable && !c.format && !c.map" href="#" @click.prevent="emit('pick', row)">{{ show(c, row) }}</a>
             <template v-else>{{ show(c, row) }}</template>
           </td>
