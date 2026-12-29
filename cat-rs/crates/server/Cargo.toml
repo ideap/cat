@@ -13,10 +13,13 @@ cat-protocol.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 crc32fast.workspace = true
+hmac = "0.12"
 hyper.workspace = true
 hyper-util.workspace = true
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 socket2.workspace = true
 sqlx.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }

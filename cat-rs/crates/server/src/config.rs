@@ -25,6 +25,12 @@ pub struct Settings {
     pub web_dir: PathBuf,
     pub denied_permissions: HashSet<String>,
     pub defaults: RuntimeConfig,
+    /// 为空表示单机。
+    pub node_id: String,
+    pub node_url: String,
+    pub alert_interval: Duration,
+    /// `(用户名, 密码)`。设置后写操作需要登录。
+    pub admin: Option<(String, String)>,
 }
 
 impl Settings {
@@ -41,7 +47,16 @@ impl Settings {
         // 错误信息不带原值，因为地址里有密码。
         let database_url = get("CAT_DATABASE_URL").unwrap_or_else(|| "mysql://cat:cat@127.0.0.1:3306/cat".into());
         parse_database_url(&database_url).map_err(|e| anyhow!("CAT_DATABASE_URL 无效: {e}"))?;
+        let admin = match get("CAT_ADMIN_PASSWORD").filter(|p| !p.is_empty()) {
+            Some(password) if password.chars().count() < 8 => return Err(anyhow!("CAT_ADMIN_PASSWORD 至少 8 个字符")),
+            Some(password) => Some((get("CAT_ADMIN_USER").filter(|u| !u.is_empty()).unwrap_or_else(|| "admin".into()), password)),
+            None => None,
+        };
         Ok(Self {
+            node_id: read(&get, "CAT_NODE_ID", "", parse_node_id)?,
+            node_url: read(&get, "CAT_NODE_URL", "", parse_node_url)?,
+            alert_interval: Duration::from_millis(read(&get, "CAT_ALERT_INTERVAL_MS", "60000", parse::<NonZeroU64>)?.get()),
+            admin,
             database_url,
             tcp_port: read(&get, "CAT_TCP_PORT", "2280", parse::<NonZeroU16>)?.get(),
             http_port: read(&get, "CAT_HTTP_PORT", "8080", parse::<NonZeroU16>)?.get(),
@@ -130,12 +145,28 @@ fn parse_timezone(text: &str) -> Result<Tz, String> {
     if Utc::now().with_timezone(&tz).offset().fix().local_minus_utc() % 3600 == 0 { Ok(tz) } else { Err("只支持与 UTC 相差整小时的时区".into()) }
 }
 
+fn parse_node_id(text: &str) -> Result<String, String> {
+    if text.len() <= 64 && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
+        Ok(text.into())
+    } else {
+        Err("只能包含字母、数字和 - _ .，最多 64 个字符".into())
+    }
+}
+
+fn parse_node_url(text: &str) -> Result<String, String> {
+    if text.is_empty() || text.starts_with("http://") || text.starts_with("https://") {
+        Ok(text.trim_end_matches('/').into())
+    } else {
+        Err("必须以 http:// 或 https:// 开头".into())
+    }
+}
+
 fn parse_advertise_ip(text: &str) -> Result<Ipv4Addr, String> {
     text.trim().parse().map_err(|_| "必须是点分 IPv4 地址".into())
 }
 
 /// 下限不是 0：C 客户端把 `1 / 采样率` 转成整数再取模，1e-20 这样的值同样会除零崩溃。
-fn parse_sample(text: &str) -> Result<f64, String> {
+pub fn parse_sample(text: &str) -> Result<f64, String> {
     text.parse().ok().filter(|v| (0.000001..=1.0).contains(v)).ok_or_else(|| "采样率必须在 0.000001 到 1 之间，0 或过小的值会让 Python 客户端崩溃".into())
 }
 
@@ -229,6 +260,10 @@ mod tests {
             ("CAT_TIMEZONE", "Asia/Kolkata"),
             ("CAT_TIMEZONE", "Mars/Base"),
             ("CAT_WEB_DIR", ""),
+            ("CAT_NODE_ID", "a b"),
+            ("CAT_NODE_URL", "10.0.0.1"),
+            ("CAT_ALERT_INTERVAL_MS", "0"),
+            ("CAT_ADMIN_PASSWORD", "short"),
         ] {
             let error = settings(&[(name, value)]).err().unwrap_or_else(|| panic!("{name}={value} accepted")).to_string();
             assert!(error.contains(name), "{error}");

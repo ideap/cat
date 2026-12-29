@@ -1,8 +1,12 @@
+pub mod alert;
 pub mod app;
+pub mod auth;
+pub mod cluster;
 pub mod config;
 pub mod db;
 pub mod http;
 pub mod ingest;
 pub mod logview;
+pub mod ops;
 pub mod report;
 pub mod time;

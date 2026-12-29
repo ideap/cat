@@ -63,7 +63,13 @@ struct Connection {
 
 impl Connection {
     async fn serve(mut self, mut stream: TcpStream, shutdown: CancellationToken) {
-        let mut buf = BytesMut::with_capacity(READ_BYTES);
+        let buf = BytesMut::with_capacity(READ_BYTES);
+        self.app.with_stats(|s| s.connections += 1);
+        self.read_frames(&mut stream, buf, shutdown).await;
+        self.app.with_stats(|s| s.connections -= 1);
+    }
+
+    async fn read_frames(&mut self, stream: &mut TcpStream, mut buf: BytesMut, shutdown: CancellationToken) {
         let mut drain_until: Option<Instant> = None;
         loop {
             while let Some(prefix) = buf.first_chunk::<4>() {
@@ -121,6 +127,12 @@ impl Connection {
             return;
         };
         let config = self.app.runtime();
+        let ops = self.app.ops();
+        if !ops.blocked_domains.is_empty() && ops.blocked_domains.contains(crate::report::service::normalize_domain(&tree.domain)) {
+            self.app.with_stats(|s| s.blocked += 1);
+            return;
+        }
+        self.app.with_stats(|s| s.count(now, Some(&tree.domain), frame.len() as u64));
         self.app.reports.apply(hour, &tree, config.long_transaction_ms);
         if !tree.message_id.is_empty() {
             // 必须复制：切片会让整块读缓冲留在 Logview 队列里，而队列上限只按帧长计算。
@@ -131,6 +143,7 @@ impl Connection {
 
     fn report_failure(&mut self, error: &str) {
         self.failures += 1;
+        self.app.with_stats(|s| s.count(now_ms(), None, 0));
         if self.failures % 1000 == 1 {
             tracing::warn!(peer = %self.peer, failures = self.failures, "{error}");
         }

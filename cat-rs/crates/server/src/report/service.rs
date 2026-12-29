@@ -51,7 +51,7 @@ pub struct ReportService {
 }
 
 /// 去掉首尾空白，空则 `unknown`，最多 128 个字符。截断后再去一次尾部空格，因为 MySQL 比较时忽略它。
-fn normalize_domain(domain: &str) -> &str {
+pub fn normalize_domain(domain: &str) -> &str {
     let domain = domain.trim();
     let domain = domain.char_indices().nth(MAX_DOMAIN_CHARS).map_or(domain, |(end, _)| domain[..end].trim_end());
     if domain.is_empty() { "unknown" } else { domain }
@@ -165,6 +165,9 @@ impl ReportService {
     pub async fn query(&self, kind: ReportKind, domain: &str, hour: i64) -> anyhow::Result<Value> {
         let key = StateKey { domain: domain.to_owned(), hour };
         let period = period_text(hour, self.tz);
+        if self.db.clustered() {
+            return Ok(self.snapshot(kind, domain, hour).await?.content(kind, domain, &period, false));
+        }
         if let Err(error) = self.ensure_base(&key).await {
             tracing::warn!(domain, period, "读取已入库的报表失败，只返回内存中的部分: {error:#}");
         }
@@ -176,6 +179,67 @@ impl ReportService {
             absorb(&mut state, &key, kind.as_str(), &content);
         }
         Ok(state.content(kind, domain, &period, false))
+    }
+
+    pub fn db(&self) -> &Database {
+        &self.db
+    }
+
+    pub fn tz(&self) -> Tz {
+        self.tz
+    }
+
+    /// 一小时内某类报表的完整副本，集群中包含其他节点已落库的部分。
+    pub async fn snapshot(&self, kind: ReportKind, domain: &str, hour: i64) -> anyhow::Result<HourState> {
+        self.snapshot_of(&[kind], domain, hour).await
+    }
+
+    pub async fn snapshot_of(&self, kinds: &[ReportKind], domain: &str, hour: i64) -> anyhow::Result<HourState> {
+        let key = StateKey { domain: domain.to_owned(), hour };
+        if let Err(error) = self.ensure_base(&key).await {
+            tracing::warn!(domain, "读取已入库的报表失败，只返回内存中的部分: {error:#}");
+        }
+        let live: Option<Vec<String>> = self.shard(domain).get(&key).map(|live| kinds.iter().map(|k| live.state.content(*k, domain, "", true).to_string()).collect());
+        let mut state = HourState::default();
+        for (i, kind) in kinds.iter().enumerate() {
+            if let Some(live) = &live {
+                absorb(&mut state, &key, kind.as_str(), &live[i]);
+            }
+            let parts = if live.is_none() {
+                self.db.load_parts(kind.as_str(), domain, hour, true).await?
+            } else if self.db.clustered() {
+                self.db.load_parts(kind.as_str(), domain, hour, false).await.unwrap_or_else(|error| {
+                    tracing::warn!(domain, "读取其他节点的报表失败: {error:#}");
+                    Vec::new()
+                })
+            } else {
+                Vec::new()
+            };
+            for part in parts {
+                absorb(&mut state, &key, kind.as_str(), &part);
+            }
+        }
+        Ok(state)
+    }
+
+    /// `[from, to)` 内有数据的小时，从新到旧。
+    pub async fn hours_in(&self, kind: ReportKind, domain: &str, from: i64, to: i64) -> anyhow::Result<Vec<i64>> {
+        let mut hours: BTreeSet<i64> = self.db.hours_in(kind.as_str(), domain, from, to).await?.into_iter().collect();
+        hours.extend(self.shard(domain).keys().filter(|k| k.domain == domain && (from..to).contains(&k.hour)).map(|k| k.hour));
+        Ok(hours.into_iter().rev().collect())
+    }
+
+    pub async fn domains_in(&self, from: i64, to: i64) -> Vec<String> {
+        if to - from <= 1 {
+            return self.domains(from).await;
+        }
+        let mut domains: BTreeSet<String> =
+            self.all_shards().flat_map(|s| s.keys().filter(|k| (from..to).contains(&k.hour)).map(|k| k.domain.clone()).collect::<Vec<_>>()).collect();
+        match self.db.domains_in(from, to).await {
+            Ok(stored) => domains.extend(stored),
+            Err(error) => tracing::warn!("读取已入库的应用列表失败: {error:#}"),
+        }
+        domains.into_iter().collect()
     }
 
     /// 内存与数据库的并集，按字典序。数据库不可用时只返回内存中的应用。
@@ -191,7 +255,7 @@ impl ReportService {
 }
 
 /// 坏行只记错误并跳过，否则这个键永远写不进去。不认识的报表类型留给其他版本，不处理。
-fn absorb(state: &mut HourState, key: &StateKey, name: &str, content: &str) {
+pub fn absorb(state: &mut HourState, key: &StateKey, name: &str, content: &str) {
     let Some(kind) = ReportKind::parse(name) else { return };
     if let Err(error) = state.absorb(kind, content) {
         tracing::error!(domain = key.domain, hour = key.hour, name, "已入库的报表无法解析，已跳过: {error}");

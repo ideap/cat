@@ -10,6 +10,8 @@ pub const MAX_PROBLEMS: usize = 1000;
 pub const MAX_IPS: usize = 1000;
 pub const MAX_METRICS: usize = 1000;
 pub const MAX_SAMPLES: usize = 20;
+/// 每个应用每小时单独保存明细的机器数。
+pub const MAX_MACHINES: usize = 20;
 
 /// `hourly_report.content` 的外层结构，也是接口 `data` 的结构。Java 写的旧行缺少的字段取默认值。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -200,10 +202,16 @@ pub enum ReportKind {
     Problem,
     Heartbeat,
     Business,
+    Cross,
+    Dependency,
+    Matrix,
+    Storage,
+    Series,
 }
 
 impl ReportKind {
-    pub const ALL: [Self; 5] = [Self::Transaction, Self::Event, Self::Problem, Self::Heartbeat, Self::Business];
+    pub const ALL: [Self; 10] =
+        [Self::Transaction, Self::Event, Self::Problem, Self::Heartbeat, Self::Business, Self::Cross, Self::Dependency, Self::Matrix, Self::Storage, Self::Series];
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Transaction => "transaction",
@@ -211,6 +219,11 @@ impl ReportKind {
             Self::Problem => "problem",
             Self::Heartbeat => "heartbeat",
             Self::Business => "business",
+            Self::Cross => "cross",
+            Self::Dependency => "dependency",
+            Self::Matrix => "matrix",
+            Self::Storage => "storage",
+            Self::Series => "series",
         }
     }
     pub fn parse(name: &str) -> Option<Self> {
