@@ -1,0 +1,38 @@
+{{- $name := include "cat.name" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  {{- with .Values.service.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: { app.kubernetes.io/name: cat-server, app.kubernetes.io/instance: {{ $name }} }
+  ports:
+    - { name: http, port: {{ .Values.httpPort }}, targetPort: http }
+    - { name: tcp, port: {{ .Values.tcpPort }}, targetPort: tcp }
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $name }}, port: { name: http } } }
+{{- end }}

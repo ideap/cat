@@ -5,6 +5,10 @@ use std::{
 
 use cat_protocol::{Kind, Message, MessageTree, normalize_url, parse_batch};
 
+use std::sync::Arc;
+
+use super::detail::{self, Issues, Tp, Tuning};
+use super::extended::{Extended, LinkItem, Links, SeriesItem, absorb_links, absorb_series, is_exception, link_items, minute_of, series_items};
 use super::model::*;
 
 type Named = BTreeMap<String, BTreeMap<String, NamedStat>>;
@@ -18,6 +22,24 @@ pub struct HourState {
     pub heartbeats: BTreeMap<String, HeartbeatItem>,
     /// 键是名称和标签。
     pub metrics: BTreeMap<(String, String), MetricStat>,
+    pub extra: Extended,
+    minute: u32,
+    /// 按机器分开统计的 Transaction、Event、Problem，只在小时的总状态下有内容。
+    pub machines: BTreeMap<String, HourState>,
+    nested: bool,
+    pub issues: Issues,
+    pub tp: Tp,
+    tuning: Arc<Tuning>,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct MachineSeries {
+    ip: String,
+    group: String,
+    #[serde(rename = "type")]
+    kind: String,
+    name: String,
+    points: BTreeMap<u32, super::extended::Point>,
 }
 
 fn clip(s: &str) -> &str {
@@ -41,13 +63,13 @@ fn parse_metric<'m>(m: &'m Message<'_>) -> Option<(&'static str, u64, f64, &'m s
     }
 }
 
-fn named<'m>(map: &'m mut Named, kind: &str, name: &str) -> &'m mut NamedStat {
-    let kind = if map.contains_key(kind) || map.len() < MAX_TYPES { kind } else { OTHERS };
+fn named<'m>(map: &'m mut Named, (types, most): (usize, usize), kind: &str, name: &str) -> &'m mut NamedStat {
+    let kind = if map.contains_key(kind) || map.len() < types { kind } else { OTHERS };
     if !map.contains_key(kind) {
         map.insert(kind.to_owned(), BTreeMap::new());
     }
     let names = map.get_mut(kind).expect("just inserted");
-    let name = if names.contains_key(name) || names.len() < MAX_NAMES { name } else { OTHERS };
+    let name = if names.contains_key(name) || names.len() < most { name } else { OTHERS };
     if !names.contains_key(name) {
         names.insert(name.to_owned(), NamedStat::default());
     }
@@ -55,7 +77,28 @@ fn named<'m>(map: &'m mut Named, kind: &str, name: &str) -> &'m mut NamedStat {
 }
 
 impl HourState {
+    pub fn tune(&mut self, tuning: &Arc<Tuning>) {
+        if !Arc::ptr_eq(&self.tuning, tuning) {
+            self.extra.max_links = tuning.limits.max_links;
+            self.extra.max_series = tuning.limits.max_series;
+            self.tuning = tuning.clone();
+        }
+    }
+
     pub fn apply(&mut self, tree: &MessageTree<'_>, long_ms: u64) {
+        let tuning = self.tuning.clone();
+        let cap = (tuning.limits.max_types, tuning.limits.max_names);
+        let thread = detail::thread_of(tree);
+        if !self.nested {
+            self.extra.apply(tree);
+            if !tree.ip.is_empty()
+                && tree.messages.iter().any(|m| matches!(m.kind, Kind::Transaction | Kind::Event))
+                && let Some(machine) = self.machine(&tree.ip)
+            {
+                machine.tune(&tuning);
+                machine.apply(tree, long_ms);
+            }
+        }
         if !tree.ip.is_empty() && self.ips.len() < MAX_IPS {
             self.ips.insert(tree.ip.clone().into_owned());
         }
@@ -67,12 +110,29 @@ impl HourState {
         for (index, m) in tree.messages.iter().enumerate() {
             let success = m.status == "0";
             let (kind, name) = (clip(&m.mtype), clip(&m.name));
+            if m.kind == Kind::Transaction && tuning.discards(kind, name) {
+                continue;
+            }
+            self.minute = minute_of(m.timestamp_ms);
+            self.sample_series(m, kind, name, index == 0 && truncated, if index == 0 { total_us } else { None });
             match m.kind {
                 Kind::Transaction => {
                     let name = if m.mtype == "URL" { normalize_url(name) } else { Cow::Borrowed(name) };
                     if let Some(b) = parse_batch(m.kind, &m.data) {
-                        named(&mut self.transactions, kind, &name).add_batch(&b);
+                        let stat = named(&mut self.transactions, cap, kind, &name);
+                        stat.note_batch(&b);
+                        stat.add_batch(&b);
                         self.problem("failure", kind, &name, b.fail, None);
+                        self.issue("failure", kind, &name, 0, thread, b.fail, "");
+                        let tp = !self.nested && tuning.tp_types.iter().any(|t| t == kind);
+                        for (d, n) in &b.durations {
+                            if tp {
+                                detail::add_tp(&mut self.tp, tuning.limits.max_problems, kind, &name, self.minute, *d, *n);
+                            }
+                            if let Some((long, tier)) = tuning.tier(kind, u64::from(*d)) {
+                                self.issue(long, kind, &name, tier, thread, *n, "");
+                            }
+                        }
                         self.problem("long", kind, &name, b.durations.iter().filter(|(d, _)| u64::from(*d) >= long_ms).map(|(_, n)| n).sum(), None);
                         continue;
                     }
@@ -80,21 +140,53 @@ impl HourState {
                         continue;
                     }
                     let duration_us = if index == 0 { total_us.unwrap_or(m.duration_us) } else { m.duration_us };
-                    named(&mut self.transactions, kind, &name).add_transaction(success, duration_us, id);
-                    self.problem("failure", kind, &name, u64::from(!success), Some(id));
+                    let stat = named(&mut self.transactions, cap, kind, &name);
+                    stat.note(&m.status, Some(duration_us), id);
+                    stat.add_transaction(success, duration_us, id);
+                    if !self.nested && tuning.tp_types.iter().any(|t| t == kind) {
+                        detail::add_tp(&mut self.tp, tuning.limits.max_problems, kind, &name, self.minute, detail::tp_bucket(duration_us), 1);
+                    }
+                    if !success {
+                        self.problem("failure", kind, &name, 1, Some(id));
+                        self.issue("failure", kind, &name, 0, thread, 1, id);
+                    }
+                    if let Some((long, tier)) = tuning.tier(kind, duration_us / 1000) {
+                        self.issue(long, kind, &name, tier, thread, 1, id);
+                    }
                     self.problem("long", kind, &name, u64::from(duration_us / 1000 >= long_ms), Some(id));
                 }
                 Kind::Event => {
                     if let Some(b) = parse_batch(m.kind, &m.data) {
-                        named(&mut self.events, kind, name).add_batch(&b);
+                        let stat = named(&mut self.events, cap, kind, name);
+                        stat.note_batch(&b);
+                        stat.add_batch(&b);
                         self.problem(kind, kind, name, b.fail, None);
+                        self.issue(kind, kind, name, 0, thread, b.fail, "");
                         continue;
                     }
-                    named(&mut self.events, kind, name).add_event(success, id);
-                    self.problem(kind, kind, name, u64::from(!success || kind == "Exception" || kind == "Error"), Some(id));
+                    let stat = named(&mut self.events, cap, kind, name);
+                    if !success {
+                        stat.note(&m.status, None, id);
+                    }
+                    stat.add_event(success, id);
+                    if !success || kind == "Exception" || kind == "Error" {
+                        self.problem(kind, kind, name, 1, Some(id));
+                        self.issue(kind, kind, name, 0, thread, 1, id);
+                    }
                 }
+                Kind::Heartbeat | Kind::Metric if self.nested => {}
                 Kind::Heartbeat => {
                     let ip = if tree.ip.is_empty() { "unknown" } else { &tree.ip };
+                    self.extra.heartbeat(ip, self.minute, &m.data);
+                    if m.mtype.eq_ignore_ascii_case("heartbeat") {
+                        // 原版把每台机器的心跳记进问题明细，方便按分钟找到心跳的 Logview。
+                        let sample = [id.to_owned()];
+                        detail::issue(&mut self.issues, tuning.limits.max_problems, "heartbeat", ip).add(0, thread, Some(self.minute), 1, &sample);
+                        let minute = Some(self.minute);
+                        if let Some(machine) = self.machine(ip) {
+                            detail::issue(&mut machine.issues, tuning.limits.max_problems, "heartbeat", ip).add(0, thread, minute, 1, &sample);
+                        }
+                    }
                     if self.heartbeats.get(ip).is_some_and(|h| h.timestamp > m.timestamp_ms) || (!self.heartbeats.contains_key(ip) && self.heartbeats.len() >= MAX_IPS) {
                         continue;
                     }
@@ -112,6 +204,9 @@ impl HourState {
                 Kind::Metric => {
                     if let Some((kind, count, sum, tags)) = parse_metric(m) {
                         self.metric(name, tags, kind, count, sum, true);
+                        let gauge = kind == "latest";
+                        let p = if gauge { [1.0, 0.0, count as f64] } else { [count as f64, 0.0, sum] };
+                        self.extra.point("business", tags, name, self.minute, p, gauge);
                     }
                 }
                 Kind::Trace => {}
@@ -119,13 +214,94 @@ impl HourState {
         }
     }
 
+    fn machine(&mut self, ip: &str) -> Option<&mut HourState> {
+        if !self.machines.contains_key(ip) {
+            if self.machines.len() >= self.tuning.limits.max_machines {
+                return None;
+            }
+            self.machines.insert(ip.to_owned(), HourState { nested: true, ..Default::default() });
+        }
+        self.machines.get_mut(ip)
+    }
+
+    /// 合并已有数据时不受上限约束。
+    fn machine_mut(&mut self, ip: &str) -> &mut HourState {
+        self.machines.entry(ip.to_owned()).or_insert_with(|| HourState { nested: true, ..Default::default() })
+    }
+
+    /// 只保留这些机器的汇总。
+    pub fn only(&self, machines: &[String], kind: ReportKind) -> HourState {
+        let mut part = HourState::default();
+        if kind == ReportKind::Heartbeat {
+            part.heartbeats = self.heartbeats.iter().filter(|(m, _)| machines.contains(m)).map(|(m, h)| (m.clone(), h.clone())).collect();
+        }
+        for m in machines.iter().filter_map(|m| self.machines.get(m)) {
+            let _ = part.absorb(kind, &m.content(kind, "", "", true).to_string());
+        }
+        part.ips.clone_from(&self.ips);
+        part
+    }
+
+    fn sample_series(&mut self, m: &Message<'_>, kind: &str, name: &str, skip: bool, total_us: Option<u64>) {
+        let (group, total) = match m.kind {
+            Kind::Transaction if !skip => ("transaction", "transactionType"),
+            Kind::Event => ("event", "eventType"),
+            _ => return,
+        };
+        let p = if let Some(b) = parse_batch(m.kind, &m.data) {
+            [b.count as f64, b.fail as f64, b.sum_ms as f64]
+        } else {
+            [1.0, if m.status == "0" { 0.0 } else { 1.0 }, total_us.unwrap_or(m.duration_us) as f64 / 1000.0]
+        };
+        let name = if m.kind == Kind::Transaction && m.mtype == "URL" { normalize_url(name) } else { Cow::Borrowed(name) };
+        self.extra.point(total, kind, "", self.minute, p, false);
+        if m.kind == Kind::Event && is_exception(kind) {
+            self.extra.point("error", "", "", self.minute, [p[0], 0.0, 0.0], false);
+        }
+        if !self.nested
+            && let Some(long) = detail::long_kind(kind).filter(|_| m.kind == Kind::Transaction)
+        {
+            self.extra.point("health", &long[5..], "", self.minute, p, false);
+        }
+        self.extra.point(group, kind, &name, self.minute, p, false);
+    }
+
+    pub fn links(&self, kind: ReportKind) -> &Links {
+        match kind {
+            ReportKind::Cross => &self.extra.cross,
+            ReportKind::Dependency => &self.extra.dependency,
+            ReportKind::Matrix => &self.extra.matrix,
+            _ => &self.extra.storage,
+        }
+    }
+
     fn problem(&mut self, status: &str, kind: &str, name: &str, count: u64, id: Option<&str>) {
+        self.add_problem(status, kind, name, count, id, true);
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn issue(&mut self, status: &str, kind: &str, name: &str, tier: u64, thread: &str, count: u64, id: &str) {
+        if count == 0 {
+            return;
+        }
+        let category = detail::problem_kind(status, kind);
+        if tier > 0 {
+            self.extra.point("problem", category, name, self.minute, [count as f64, 0.0, 0.0], false);
+        }
+        let sample = [id.to_owned()];
+        detail::issue(&mut self.issues, self.tuning.limits.max_problems, category, name).add(tier, thread, Some(self.minute), count, &sample);
+    }
+
+    fn add_problem(&mut self, status: &str, kind: &str, name: &str, count: u64, id: Option<&str>, recording: bool) {
         if count == 0 {
             return;
         }
         let mut key = (status.to_owned(), kind.to_owned(), name.to_owned());
-        if !self.problems.contains_key(&key) && self.problems.len() >= MAX_PROBLEMS {
+        if recording && !self.problems.contains_key(&key) && self.problems.len() >= self.tuning.limits.max_problems {
             key = (OTHERS.into(), OTHERS.into(), OTHERS.into());
+        }
+        if recording {
+            self.extra.point("problem", &key.0, &key.2, self.minute, [count as f64, 0.0, 0.0], false);
         }
         let (total, ids) = self.problems.entry(key).or_default();
         *total += count;
@@ -141,7 +317,7 @@ impl HourState {
     /// `newer` 为 `false` 表示来自数据库，这时不覆盖内存里的最新值。
     fn metric(&mut self, name: &str, tags: &str, kind: &str, count: u64, sum: f64, newer: bool) {
         let mut key = (name.to_owned(), tags.to_owned());
-        if !self.metrics.contains_key(&key) && self.metrics.len() >= MAX_METRICS {
+        if newer && !self.metrics.contains_key(&key) && self.metrics.len() >= self.tuning.limits.max_metrics {
             key = (OTHERS.into(), String::new());
         }
         match self.metrics.entry(key) {
@@ -161,6 +337,7 @@ impl HourState {
                     if !internal {
                         item.sum_us = None;
                         item.durations.clear();
+                        item.detail = None;
                     }
                     item
                 })
@@ -170,6 +347,31 @@ impl HourState {
 
     /// `internal = true` 生成入库内容（带 `sumUs`、`durations`，可无损合并）；`false` 生成接口 `data`。
     pub fn content(&self, kind: ReportKind, domain: &str, period: &str, internal: bool) -> serde_json::Value {
+        let mut value = self.summary(kind, domain, period, internal);
+        if internal && !self.machines.is_empty() && matches!(kind, ReportKind::Transaction | ReportKind::Event | ReportKind::Problem) {
+            let machines: serde_json::Map<String, serde_json::Value> =
+                self.machines.iter().map(|(ip, machine)| (ip.clone(), machine.summary(kind, domain, period, true)["items"].take())).collect();
+            value["machines"] = machines.into();
+        }
+        let json = |empty: bool, f: &dyn Fn() -> serde_json::Value| (internal && !empty).then(f);
+        if kind == ReportKind::Problem
+            && let Some(v) = json(self.issues.is_empty(), &|| serde_json::json!(detail::issue_items(&self.issues)))
+        {
+            value["issues"] = v;
+            let per: BTreeMap<_, _> = self.machines.iter().filter(|(_, m)| !m.issues.is_empty()).map(|(ip, m)| (ip, detail::issue_items(&m.issues))).collect();
+            if !per.is_empty() {
+                value["machineIssues"] = serde_json::json!(per);
+            }
+        }
+        if kind == ReportKind::Series
+            && let Some(v) = json(self.tp.is_empty(), &|| serde_json::json!(detail::tp_items(&self.tp)))
+        {
+            value["tp"] = v;
+        }
+        value
+    }
+
+    fn summary(&self, kind: ReportKind, domain: &str, period: &str, internal: bool) -> serde_json::Value {
         fn wrap<T: serde::Serialize>(s: &HourState, domain: &str, period: &str, items: Vec<T>) -> serde_json::Value {
             serde_json::to_value(ReportContent { domain: domain.into(), period: period.into(), ips: s.ips.clone(), items })
                 .expect("report content is always serializable")
@@ -187,6 +389,25 @@ impl HourState {
                 wrap(self, domain, period, items)
             }
             ReportKind::Heartbeat => wrap(self, domain, period, self.heartbeats.values().cloned().collect()),
+            ReportKind::Series | ReportKind::State => wrap(self, domain, period, series_items(&self.extra.series)),
+            ReportKind::MachineSeries => {
+                // 每台机器的曲线带上 `ip`，合并到同一个列表。
+                let items: Vec<_> = self
+                    .machines
+                    .iter()
+                    .flat_map(|(ip, m)| {
+                        series_items(&m.extra.series).into_iter().map(move |i| MachineSeries {
+                            ip: ip.clone(),
+                            group: i.group,
+                            kind: i.kind,
+                            name: i.name,
+                            points: i.points,
+                        })
+                    })
+                    .collect();
+                wrap(self, domain, period, items)
+            }
+            ReportKind::Cross | ReportKind::Dependency | ReportKind::Matrix | ReportKind::Storage => wrap(self, domain, period, link_items(self.links(kind), internal)),
             ReportKind::Business => wrap(self, domain, period, self.metrics.iter().map(|((name, tags), stat)| stat.to_item(name, tags)).collect()),
         }
     }
@@ -198,14 +419,14 @@ impl HourState {
                 let content: ReportContent<NamedItem> = serde_json::from_str(json)?;
                 let map = if kind == ReportKind::Transaction { &mut self.transactions } else { &mut self.events };
                 for i in &content.items {
-                    named(map, &i.kind, &i.name).merge(&NamedStat::from_item(i));
+                    named(map, (usize::MAX, usize::MAX), &i.kind, &i.name).merge(&NamedStat::from_item(i));
                 }
                 content.ips
             }
             ReportKind::Problem => {
                 let content: ReportContent<ProblemItem> = serde_json::from_str(json)?;
                 for i in &content.items {
-                    self.problem(&i.status, &i.kind, &i.name, i.count, None);
+                    self.add_problem(&i.status, &i.kind, &i.name, i.count, None, false);
                     if let Some((_, ids)) = self.problems.get_mut(&(i.status.clone(), i.kind.clone(), i.name.clone())) {
                         for id in &i.message_ids {
                             if ids.len() < MAX_SAMPLES && !ids.contains(id) {
@@ -225,6 +446,30 @@ impl HourState {
                 }
                 content.ips
             }
+            ReportKind::Series | ReportKind::State => {
+                let content: ReportContent<SeriesItem> = serde_json::from_str(json)?;
+                absorb_series(&mut self.extra.series, content.items);
+                content.ips
+            }
+            ReportKind::MachineSeries => {
+                let content: ReportContent<MachineSeries> = serde_json::from_str(json)?;
+                for MachineSeries { ip, group, kind, name, points } in content.items {
+                    let item = SeriesItem { group, kind, name, gauge: false, points };
+                    absorb_series(&mut self.machine_mut(&ip).extra.series, vec![item]);
+                }
+                content.ips
+            }
+            ReportKind::Cross | ReportKind::Dependency | ReportKind::Matrix | ReportKind::Storage => {
+                let content: ReportContent<LinkItem> = serde_json::from_str(json)?;
+                let links = match kind {
+                    ReportKind::Cross => &mut self.extra.cross,
+                    ReportKind::Dependency => &mut self.extra.dependency,
+                    ReportKind::Matrix => &mut self.extra.matrix,
+                    _ => &mut self.extra.storage,
+                };
+                absorb_links(links, &content.items);
+                content.ips
+            }
             ReportKind::Business => {
                 let content: ReportContent<MetricItem> = serde_json::from_str(json)?;
                 for i in &content.items {
@@ -234,6 +479,31 @@ impl HourState {
             }
         };
         self.ips.extend(ips);
+        if matches!(kind, ReportKind::Problem | ReportKind::Series) && (json.contains("\"issues\"") || json.contains("\"tp\"")) {
+            #[derive(serde::Deserialize, Default)]
+            #[serde(default, rename_all = "camelCase")]
+            struct More {
+                issues: Vec<detail::IssueItem>,
+                machine_issues: BTreeMap<String, Vec<detail::IssueItem>>,
+                tp: Vec<detail::TpItem>,
+            }
+            let more: More = serde_json::from_str(json)?;
+            detail::absorb_issues(&mut self.issues, more.issues);
+            detail::absorb_tp(&mut self.tp, more.tp);
+            for (ip, issues) in more.machine_issues {
+                detail::absorb_issues(&mut self.machine_mut(&ip).issues, issues);
+            }
+        }
+        if !self.nested && matches!(kind, ReportKind::Transaction | ReportKind::Event | ReportKind::Problem) {
+            #[derive(serde::Deserialize)]
+            struct Machines {
+                #[serde(default)]
+                machines: BTreeMap<String, serde_json::Value>,
+            }
+            for (ip, items) in serde_json::from_str::<Machines>(json)?.machines {
+                self.machine_mut(&ip).absorb(kind, &serde_json::json!({ "items": items }).to_string())?;
+            }
+        }
         Ok(())
     }
 }

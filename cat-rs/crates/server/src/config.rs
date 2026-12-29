@@ -25,6 +25,27 @@ pub struct Settings {
     pub web_dir: PathBuf,
     pub denied_permissions: HashSet<String>,
     pub defaults: RuntimeConfig,
+    /// 为空表示单机。
+    pub node_id: String,
+    pub node_url: String,
+    pub alert_interval: Duration,
+    /// `(用户名, 密码)`。设置后写操作需要登录。
+    pub admin: Option<(String, String)>,
+    pub roles: Vec<String>,
+    /// `(LDAP 地址, 用户 DN 模板, 默认角色级别)`。
+    pub ldap: Option<(String, String, u32)>,
+    pub smtp: Option<Smtp>,
+}
+
+pub const ROLES: [&str; 4] = ["consumer", "job", "alarm", "send"];
+
+#[derive(Clone)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    pub tls: String,
+    pub from: String,
+    pub login: Option<(String, String)>,
 }
 
 impl Settings {
@@ -41,7 +62,55 @@ impl Settings {
         // 错误信息不带原值，因为地址里有密码。
         let database_url = get("CAT_DATABASE_URL").unwrap_or_else(|| "mysql://cat:cat@127.0.0.1:3306/cat".into());
         parse_database_url(&database_url).map_err(|e| anyhow!("CAT_DATABASE_URL 无效: {e}"))?;
+        let admin = match get("CAT_ADMIN_PASSWORD").filter(|p| !p.is_empty()) {
+            Some(password) if password.chars().count() < 8 => return Err(anyhow!("CAT_ADMIN_PASSWORD 至少 8 个字符")),
+            Some(password) => Some((get("CAT_ADMIN_USER").filter(|u| !u.is_empty()).unwrap_or_else(|| "admin".into()), password)),
+            None => None,
+        };
+        let env = |name: &str| get(name).filter(|v| !v.trim().is_empty());
+        let roles: Vec<String> = env("CAT_ROLES")
+            .map_or_else(|| ROLES.map(String::from).to_vec(), |v| if v == "console" { Vec::new() } else { v.split(',').map(|r| r.trim().to_owned()).collect() });
+        if let Some(bad) = roles.iter().find(|r| !ROLES.contains(&r.as_str())) {
+            return Err(anyhow!("CAT_ROLES 的值 {bad:?} 无效，可选 consumer、job、alarm、send，或单独写 console"));
+        }
+        let ldap = match env("CAT_LDAP_URL") {
+            Some(_) if admin.is_none() => return Err(anyhow!("使用 LDAP 前需设置 CAT_ADMIN_PASSWORD")),
+            Some(url) if !url.starts_with("ldap://") && !url.starts_with("ldaps://") => return Err(anyhow!("CAT_LDAP_URL 需以 ldap:// 或 ldaps:// 开头")),
+            Some(url) => {
+                let template = env("CAT_LDAP_USER_DN_TPL").filter(|t| t.contains("{0}")).ok_or_else(|| anyhow!("CAT_LDAP_USER_DN_TPL 需包含 {{0}}"))?;
+                Some((url, template, read(&get, "CAT_LDAP_ROLE", "1", parse)?))
+            }
+            None => None,
+        };
+        let smtp = match env("CAT_SMTP_HOST") {
+            Some(host) => {
+                let tls = read(&get, "CAT_SMTP_TLS", "starttls", |v| match v {
+                    "starttls" | "tls" | "none" => Ok(v.to_owned()),
+                    _ => Err("只能是 starttls、tls 或 none".into()),
+                })?;
+                let port = match tls.as_str() {
+                    "tls" => "465",
+                    "none" => "25",
+                    _ => "587",
+                };
+                Some(Smtp {
+                    host,
+                    port: read(&get, "CAT_SMTP_PORT", port, parse::<NonZeroU16>)?.get(),
+                    tls,
+                    from: env("CAT_SMTP_FROM").ok_or_else(|| anyhow!("CAT_SMTP_FROM 未设置"))?,
+                    login: env("CAT_SMTP_USER").map(|u| (u, env("CAT_SMTP_PASSWORD").unwrap_or_default())),
+                })
+            }
+            None => None,
+        };
         Ok(Self {
+            roles,
+            ldap,
+            smtp,
+            node_id: read(&get, "CAT_NODE_ID", "", parse_node_id)?,
+            node_url: read(&get, "CAT_NODE_URL", "", parse_node_url)?,
+            alert_interval: Duration::from_millis(read(&get, "CAT_ALERT_INTERVAL_MS", "60000", parse::<NonZeroU64>)?.get()),
+            admin,
             database_url,
             tcp_port: read(&get, "CAT_TCP_PORT", "2280", parse::<NonZeroU16>)?.get(),
             http_port: read(&get, "CAT_HTTP_PORT", "8080", parse::<NonZeroU16>)?.get(),
@@ -130,12 +199,28 @@ fn parse_timezone(text: &str) -> Result<Tz, String> {
     if Utc::now().with_timezone(&tz).offset().fix().local_minus_utc() % 3600 == 0 { Ok(tz) } else { Err("只支持与 UTC 相差整小时的时区".into()) }
 }
 
+fn parse_node_id(text: &str) -> Result<String, String> {
+    if text.len() <= 64 && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
+        Ok(text.into())
+    } else {
+        Err("只能包含字母、数字和 - _ .，最多 64 个字符".into())
+    }
+}
+
+fn parse_node_url(text: &str) -> Result<String, String> {
+    if text.is_empty() || text.starts_with("http://") || text.starts_with("https://") {
+        Ok(text.trim_end_matches('/').into())
+    } else {
+        Err("必须以 http:// 或 https:// 开头".into())
+    }
+}
+
 fn parse_advertise_ip(text: &str) -> Result<Ipv4Addr, String> {
     text.trim().parse().map_err(|_| "必须是点分 IPv4 地址".into())
 }
 
 /// 下限不是 0：C 客户端把 `1 / 采样率` 转成整数再取模，1e-20 这样的值同样会除零崩溃。
-fn parse_sample(text: &str) -> Result<f64, String> {
+pub fn parse_sample(text: &str) -> Result<f64, String> {
     text.parse().ok().filter(|v| (0.000001..=1.0).contains(v)).ok_or_else(|| "采样率必须在 0.000001 到 1 之间，0 或过小的值会让 Python 客户端崩溃".into())
 }
 
@@ -229,6 +314,10 @@ mod tests {
             ("CAT_TIMEZONE", "Asia/Kolkata"),
             ("CAT_TIMEZONE", "Mars/Base"),
             ("CAT_WEB_DIR", ""),
+            ("CAT_NODE_ID", "a b"),
+            ("CAT_NODE_URL", "10.0.0.1"),
+            ("CAT_ALERT_INTERVAL_MS", "0"),
+            ("CAT_ADMIN_PASSWORD", "short"),
         ] {
             let error = settings(&[(name, value)]).err().unwrap_or_else(|| panic!("{name}={value} accepted")).to_string();
             assert!(error.contains(name), "{error}");

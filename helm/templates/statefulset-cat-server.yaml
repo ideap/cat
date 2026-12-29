@@ -1,0 +1,89 @@
+{{- $name := include "cat.name" . }}
+{{- if and .Values.advertiseIp (gt (int .Values.replicas) 1) }}{{ fail "advertiseIp 只能用于单副本" }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-peers
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app.kubernetes.io/name: cat-server, app.kubernetes.io/instance: {{ $name }} }
+  ports:
+    - { name: http, port: {{ .Values.httpPort }} }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+spec:
+  serviceName: {{ $name }}-peers
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: { app.kubernetes.io/name: cat-server, app.kubernetes.io/instance: {{ $name }} }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: cat-server, app.kubernetes.io/instance: {{ $name }} }
+      {{- if not .Values.existingSecret }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secrets-cat.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: cat-server
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: tcp, containerPort: {{ .Values.tcpPort }} }
+            - { name: http, containerPort: {{ .Values.httpPort }} }
+          envFrom:
+            - secretRef: { name: {{ include "cat.secret" . }} }
+          env:
+            - name: CAT_POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: CAT_ADVERTISE_IP
+              {{- if .Values.advertiseIp }}
+              value: {{ .Values.advertiseIp | quote }}
+              {{- else }}
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+              {{- end }}
+            - { name: CAT_NODE_ID, value: $(CAT_POD_NAME) }
+            - { name: CAT_NODE_URL, value: "http://$(CAT_POD_NAME).{{ $name }}-peers.{{ .Release.Namespace }}.svc:{{ .Values.httpPort }}" }
+            - { name: CAT_ROLES, value: {{ .Values.roles | quote }} }
+            - { name: CAT_TCP_PORT, value: {{ .Values.tcpPort | quote }} }
+            - { name: CAT_HTTP_PORT, value: {{ .Values.httpPort | quote }} }
+            - { name: CAT_TIMEZONE, value: {{ .Values.timezone | quote }} }
+            - { name: CAT_ADMIN_USER, value: {{ .Values.auth.adminUser | quote }} }
+            - { name: CAT_LOGVIEW_DIR, value: /data/logview }
+            {{- range $k, $v := .Values.env }}
+            - { name: {{ $k }}, value: {{ $v | quote }} }
+            {{- end }}
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5 }
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: logview, mountPath: /data/logview }
+      {{- if not .Values.persistence.enabled }}
+      volumes:
+        - { name: logview, emptyDir: {} }
+      {{- end }}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata: { name: logview }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.persistence.storage }} } }
+  {{- end }}
